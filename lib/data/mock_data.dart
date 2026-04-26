@@ -1,44 +1,16 @@
-import '../models/user.dart';
 import '../models/product.dart';
 import '../models/store.dart';
 import '../models/order.dart';
 import '../models/comment.dart';
 
 class MockData {
-  // Users
-  static const currentUser = AppUser(
-    id: 'u1',
-    name: 'Ahmed Benali',
-    email: 'ahmed@example.com',
-    avatarUrl: 'AB',
-    isMerchant: true,
-    storeIds: ['s1'],
-  );
-
-  static const users = [
-    currentUser,
-    AppUser(
-      id: 'u2',
-      name: 'Sara Mokrani',
-      email: 'sara@example.com',
-      avatarUrl: 'SM',
-    ),
-    AppUser(
-      id: 'u3',
-      name: 'Youcef Hadj',
-      email: 'youcef@example.com',
-      avatarUrl: 'YH',
-      isMerchant: true,
-      storeIds: ['s2'],
-    ),
-  ];
-
-  // Stores
+  // ── Stores ────────────────────────────────────────────────────────────────
   static const stores = [
     Store(
       id: 's1',
       name: 'TechZone DZ',
-      description: 'Your one-stop shop for the latest tech gadgets and accessories. Quality products at competitive prices.',
+      description:
+      'Your one-stop shop for the latest tech gadgets and accessories. Quality products at competitive prices.',
       bannerUrl: 'tech',
       avatarUrl: 'TZ',
       rating: 4.8,
@@ -48,7 +20,8 @@ class MockData {
     Store(
       id: 's2',
       name: 'Fashion House',
-      description: 'Trendy fashion and accessories for the modern lifestyle. New arrivals every week!',
+      description:
+      'Trendy fashion and accessories for the modern lifestyle. New arrivals every week!',
       bannerUrl: 'fashion',
       avatarUrl: 'FH',
       rating: 4.5,
@@ -58,7 +31,8 @@ class MockData {
     Store(
       id: 's3',
       name: 'Home & Living',
-      description: 'Beautiful home decor and furniture to make your space feel like home.',
+      description:
+      'Beautiful home decor and furniture to make your space feel like home.',
       bannerUrl: 'home',
       avatarUrl: 'HL',
       rating: 4.3,
@@ -68,7 +42,8 @@ class MockData {
     Store(
       id: 's4',
       name: 'SportFit Pro',
-      description: 'Professional sports equipment and fitness gear for athletes.',
+      description:
+      'Professional sports equipment and fitness gear for athletes.',
       bannerUrl: 'sport',
       avatarUrl: 'SF',
       rating: 4.6,
@@ -77,12 +52,13 @@ class MockData {
     ),
   ];
 
-  // Products
+  // ── Products ──────────────────────────────────────────────────────────────
   static final products = [
     Product(
       id: 'p1',
       name: 'Wireless Bluetooth Headphones',
-      description: 'Premium noise-cancelling wireless headphones with 30-hour battery life. Features active noise cancellation, comfortable over-ear design, and crystal-clear audio quality.',
+      description:
+      'Premium noise-cancelling wireless headphones with 30-hour battery life. Features active noise cancellation, comfortable over-ear design, and crystal-clear audio quality.',
       price: 8500,
       imageUrl: 'headphones',
       storeId: 's1',
@@ -96,7 +72,8 @@ class MockData {
     Product(
       id: 'p2',
       name: 'Smart Watch Pro',
-      description: 'Advanced smartwatch with health monitoring, GPS tracking, and 7-day battery life. Water-resistant up to 50m.',
+      description:
+      'Advanced smartwatch with health monitoring, GPS tracking, and 7-day battery life. Water-resistant up to 50m.',
       price: 15000,
       imageUrl: 'smartwatch',
       storeId: 's1',
@@ -110,7 +87,8 @@ class MockData {
     Product(
       id: 'p3',
       name: 'Leather Crossbody Bag',
-      description: 'Elegant genuine leather crossbody bag with adjustable strap. Perfect for everyday use with multiple compartments.',
+      description:
+      'Elegant genuine leather crossbody bag with adjustable strap. Perfect for everyday use with multiple compartments.',
       price: 4200,
       imageUrl: 'bag',
       storeId: 's2',
@@ -124,7 +102,8 @@ class MockData {
     Product(
       id: 'p4',
       name: 'Minimalist Desk Lamp',
-      description: 'Modern LED desk lamp with touch control and adjustable brightness. USB charging port included.',
+      description:
+      'Modern LED desk lamp with touch control and adjustable brightness. USB charging port included.',
       price: 3500,
       imageUrl: 'lamp',
       storeId: 's3',
@@ -138,7 +117,8 @@ class MockData {
     Product(
       id: 'p5',
       name: 'Running Shoes Ultra',
-      description: 'Lightweight running shoes with responsive cushioning and breathable mesh upper. Designed for long-distance comfort.',
+      description:
+      'Lightweight running shoes with responsive cushioning and breathable mesh upper. Designed for long-distance comfort.',
       price: 12000,
       imageUrl: 'shoes',
       storeId: 's4',
@@ -149,7 +129,6 @@ class MockData {
       commentCount: 42,
       createdAt: DateTime(2025, 3, 14),
     ),
-    // Blocked products
     Product(
       id: 'p6',
       name: 'Illegal Substance Pack',
@@ -167,7 +146,8 @@ class MockData {
     Product(
       id: 'p7',
       name: 'Ceramic Plant Pot Set',
-      description: 'Set of 3 handcrafted ceramic plant pots in various sizes. Perfect for succulents and small plants.',
+      description:
+      'Set of 3 handcrafted ceramic plant pots in various sizes. Perfect for succulents and small plants.',
       price: 2800,
       imageUrl: 'plantpot',
       storeId: 's3',
@@ -181,7 +161,8 @@ class MockData {
     Product(
       id: 'p8',
       name: 'Vintage Sunglasses',
-      description: 'Retro-style polarized sunglasses with UV400 protection. Classic design with modern lens technology.',
+      description:
+      'Retro-style polarized sunglasses with UV400 protection. Classic design with modern lens technology.',
       price: 3200,
       imageUrl: 'sunglasses',
       storeId: 's2',
@@ -209,7 +190,8 @@ class MockData {
     Product(
       id: 'p10',
       name: 'USB-C Hub Adapter',
-      description: '7-in-1 USB-C hub with HDMI, USB 3.0, SD card reader, and PD charging. Compatible with all USB-C devices.',
+      description:
+      '7-in-1 USB-C hub with HDMI, USB 3.0, SD card reader, and PD charging. Compatible with all USB-C devices.',
       price: 5500,
       imageUrl: 'usbhub',
       storeId: 's1',
@@ -223,7 +205,8 @@ class MockData {
     Product(
       id: 'p11',
       name: 'Yoga Mat Premium',
-      description: 'Extra thick non-slip yoga mat with alignment lines. Eco-friendly TPE material, includes carrying strap.',
+      description:
+      'Extra thick non-slip yoga mat with alignment lines. Eco-friendly TPE material, includes carrying strap.',
       price: 4500,
       imageUrl: 'yogamat',
       storeId: 's4',
@@ -237,7 +220,8 @@ class MockData {
     Product(
       id: 'p12',
       name: 'Silk Scarf Collection',
-      description: 'Luxurious hand-painted silk scarf with vibrant patterns. Each piece is unique and comes in a gift box.',
+      description:
+      'Luxurious hand-painted silk scarf with vibrant patterns. Each piece is unique and comes in a gift box.',
       price: 6800,
       imageUrl: 'scarf',
       storeId: 's2',
@@ -250,7 +234,7 @@ class MockData {
     ),
   ];
 
-  // Comments
+  // ── Comments ──────────────────────────────────────────────────────────────
   static final comments = [
     Comment(
       id: 'c1',
@@ -318,7 +302,7 @@ class MockData {
     ),
   ];
 
-  // Orders
+  // ── Orders ────────────────────────────────────────────────────────────────
   static final orders = [
     Order(
       id: 'ORD-001',
@@ -387,33 +371,32 @@ class MockData {
     ),
   ];
 
-  // Product image colors (used to generate placeholder product images)
+  // ── Product display helpers ───────────────────────────────────────────────
   static const Map<String, int> productColors = {
     'headphones': 0xFF6C63FF,
     'smartwatch': 0xFF2EC4B6,
-    'bag': 0xFFE76F51,
-    'lamp': 0xFFF4A261,
-    'shoes': 0xFFE63946,
-    'plantpot': 0xFF2D6A4F,
+    'bag':        0xFFE76F51,
+    'lamp':       0xFFF4A261,
+    'shoes':      0xFFE63946,
+    'plantpot':   0xFF2D6A4F,
     'sunglasses': 0xFF457B9D,
-    'usbhub': 0xFF264653,
-    'yogamat': 0xFF7209B7,
-    'scarf': 0xFFD62828,
-    'blocked': 0xFF6B7280,
+    'usbhub':     0xFF264653,
+    'yogamat':    0xFF7209B7,
+    'scarf':      0xFFD62828,
+    'blocked':    0xFF6B7280,
   };
 
-  // Product image icons
   static const Map<String, int> productIcons = {
     'headphones': 0xe310, // Icons.headphones
     'smartwatch': 0xe6cb, // Icons.watch
-    'bag': 0xf37c, // Icons.shopping_bag
-    'lamp': 0xe3a5, // Icons.light
-    'shoes': 0xf6ba, // Icons.directions_run
-    'plantpot': 0xe559, // Icons.yard
+    'bag':        0xf37c, // Icons.shopping_bag
+    'lamp':       0xe3a5, // Icons.light
+    'shoes':      0xf6ba, // Icons.directions_run
+    'plantpot':   0xe559, // Icons.yard
     'sunglasses': 0xf6c1, // Icons.visibility
-    'usbhub': 0xe1e0, // Icons.usb
-    'yogamat': 0xef3e, // Icons.fitness_center
-    'scarf': 0xe0b1, // Icons.checkroom
-    'blocked': 0xe14c, // Icons.block
+    'usbhub':     0xe1e0, // Icons.usb
+    'yogamat':    0xef3e, // Icons.fitness_center
+    'scarf':      0xe0b1, // Icons.checkroom
+    'blocked':    0xe14c, // Icons.block
   };
 }

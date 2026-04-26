@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/store_provider.dart';
 import '../../theme/app_theme.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -10,26 +9,26 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profile'),
-      ),
+      appBar: AppBar(title: const Text('Profile')),
       body: Consumer<AuthProvider>(
         builder: (context, auth, _) {
-          final user = auth.currentUser;
+          final user = auth.user;
           if (user == null) {
             return const Center(child: Text('Not logged in'));
           }
+
+          final isSeller = user.isSellerMode;
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
               children: [
-                // Avatar
+                // ── Avatar ──────────────────────────────────────────────
                 CircleAvatar(
                   radius: 50,
                   backgroundColor: AppTheme.primaryColor,
                   child: Text(
-                    user.avatarUrl,
+                    user.username[0].toUpperCase(),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 32,
@@ -38,8 +37,9 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
+
                 Text(
-                  user.name,
+                  user.username,
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -53,103 +53,82 @@ class ProfileScreen extends StatelessWidget {
                     fontSize: 16,
                   ),
                 ),
-                if (user.isMerchant) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.successColor.withAlpha(26),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Text(
-                      'Merchant',
-                      style: TextStyle(
-                        color: AppTheme.successColor,
-                        fontWeight: FontWeight.w600,
-                      ),
+
+                // ── mode badge ───────────────────────────────────────────
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isSeller
+                        ? AppTheme.successColor.withAlpha(26)
+                        : AppTheme.primaryColor.withAlpha(26),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    isSeller ? 'Seller Mode' : 'Buyer Mode',
+                    style: TextStyle(
+                      color: isSeller
+                          ? AppTheme.successColor
+                          : AppTheme.primaryColor,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ],
+                ),
+
                 const SizedBox(height: 32),
-                // Menu items
+
+                // ── menu items ───────────────────────────────────────────
                 _ProfileMenuItem(
-                  icon: Icons.receipt_long_outlined,
+                  icon:  Icons.receipt_long_outlined,
                   title: 'My Orders',
-                  onTap: () {
-                    Navigator.of(context).pushNamed('/orders');
-                  },
+                  onTap: () => Navigator.of(context).pushNamed('/orders'),
                 ),
-                if (user.isMerchant) ...[
+
+                // seller-only items — only visible in seller mode
+                if (isSeller) ...[
                   _ProfileMenuItem(
-                    icon: Icons.store_outlined,
-                    title: 'My Stores',
-                    onTap: () {
-                      final stores = context
-                          .read<StoreProvider>()
-                          .getStoresByOwner(user.id);
-                      if (stores.isNotEmpty) {
-                        Navigator.of(context).pushNamed(
-                          '/store-profile',
-                          arguments: stores.first.id,
-                        );
-                      }
-                    },
+                    icon:  Icons.store_outlined,
+                    title: 'My Store',
+                    onTap: () =>
+                        Navigator.of(context).pushNamed('/store-profile'),
                   ),
                   _ProfileMenuItem(
-                    icon: Icons.add_business_outlined,
+                    icon:  Icons.add_business_outlined,
                     title: 'Add Product',
-                    onTap: () {
-                      Navigator.of(context).pushNamed('/add-product');
-                    },
+                    onTap: () =>
+                        Navigator.of(context).pushNamed('/add-product'),
                   ),
                 ],
+
                 _ProfileMenuItem(
-                  icon: Icons.document_scanner_outlined,
+                  icon:  Icons.document_scanner_outlined,
                   title: 'AI Document Processing',
-                  onTap: () {
-                    Navigator.of(context).pushNamed('/document-processing');
-                  },
+                  onTap: () =>
+                      Navigator.of(context).pushNamed('/document-processing'),
                 ),
+
+                // ── switch mode button ────────────────────────────────────
+                _SwitchModeButton(auth: auth, isSeller: isSeller),
+
                 _ProfileMenuItem(
-                  icon: Icons.person_outline,
-                  title: user.isMerchant
-                      ? 'Switch to Customer'
-                      : 'Become a Merchant',
-                  onTap: () {
-                    auth.toggleMerchant();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          auth.isMerchant
-                              ? 'You are now a merchant!'
-                              : 'Switched to customer mode',
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                _ProfileMenuItem(
-                  icon: Icons.settings_outlined,
+                  icon:  Icons.settings_outlined,
                   title: 'Settings',
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Settings coming soon!'),
-                      ),
-                    );
-                  },
+                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Settings coming soon!')),
+                  ),
                 ),
+
                 const SizedBox(height: 16),
+
                 _ProfileMenuItem(
-                  icon: Icons.logout,
-                  title: 'Logout',
+                  icon:          Icons.logout,
+                  title:         'Logout',
                   isDestructive: true,
-                  onTap: () {
-                    auth.logout();
-                    Navigator.of(context).pushReplacementNamed('/login');
+                  onTap: () async {
+                    await auth.logout();
+                    if (context.mounted) {
+                      Navigator.of(context).pushReplacementNamed('/login');
+                    }
                   },
                 ),
               ],
@@ -161,11 +140,87 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
+// ── Switch mode button — handles all three states ─────────────────────────────
+class _SwitchModeButton extends StatefulWidget {
+  final AuthProvider auth;
+  final bool isSeller;
+  const _SwitchModeButton({required this.auth, required this.isSeller});
+
+  @override
+  State<_SwitchModeButton> createState() => _SwitchModeButtonState();
+}
+
+class _SwitchModeButtonState extends State<_SwitchModeButton> {
+  bool _loading = false;
+
+  Future<void> _onTap() async {
+    setState(() => _loading = true);
+
+    final switched = await widget.auth.switchMode();
+
+    if (!mounted) return;
+    setState(() => _loading = false);
+
+    if (!switched) {
+      // backend returned 403 — user not activated → go to activation form
+      Navigator.of(context).pushNamed('/seller-activation');
+      return;
+    }
+
+    // switched successfully
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          widget.auth.isSellerMode
+              ? 'Switched to Seller mode!'
+              : 'Switched to Buyer mode',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = widget.isSeller ? 'Switch to Buyer' : 'Become a Seller';
+    final icon  = widget.isSeller
+        ? Icons.person_outline
+        : Icons.store_outlined;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color:        Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ListTile(
+        onTap: _loading ? null : _onTap,
+        leading: _loading
+            ? const SizedBox(
+          width:  24,
+          height: 24,
+          child:  CircularProgressIndicator(strokeWidth: 2),
+        )
+            : Icon(icon, color: AppTheme.primaryColor),
+        title: Text(
+          label,
+          style: const TextStyle(
+            color:      AppTheme.textPrimary,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        trailing: Icon(Icons.chevron_right, color: Colors.grey.shade400),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+}
+
+// ── reusable menu item ────────────────────────────────────────────────────────
 class _ProfileMenuItem extends StatelessWidget {
-  final IconData icon;
-  final String title;
+  final IconData     icon;
+  final String       title;
   final VoidCallback onTap;
-  final bool isDestructive;
+  final bool         isDestructive;
 
   const _ProfileMenuItem({
     required this.icon,
@@ -179,7 +234,7 @@ class _ProfileMenuItem extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color:        Colors.white,
         borderRadius: BorderRadius.circular(12),
       ),
       child: ListTile(
@@ -201,9 +256,7 @@ class _ProfileMenuItem extends StatelessWidget {
               ? AppTheme.errorColor.withAlpha(128)
               : Colors.grey.shade400,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }

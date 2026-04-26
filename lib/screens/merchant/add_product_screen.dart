@@ -38,7 +38,11 @@ class _AddProductScreenState extends State<AddProductScreen> {
     final productProvider = context.read<ProductProvider>();
     final storeProvider = context.read<StoreProvider>();
 
-    final stores = storeProvider.getStoresByOwner(auth.currentUser!.id);
+    // ✅ new
+    final user   = context.read<AuthProvider>().user;
+    final stores = user != null
+        ? storeProvider.getStoresByOwner(user.id.toString())
+        : [];
     if (stores.isEmpty) return;
     final store = stores.first;
 
