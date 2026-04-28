@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/auth_provider.dart';  // wherever you store user info
 import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import '../search/search_screen.dart';
 import '../cart/cart_screen.dart';
 import '../profile/profile_screen.dart';
+import '../admin/payouts_screen.dart';  // new screen
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -17,19 +19,66 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
 
-  final _screens = const [
-    HomeScreen(),
-    SearchScreen(),
-    CartScreen(),
-    ProfileScreen(),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().user;
+    final bool isStaff = user?.isStaff ?? false;
+
+    // Build screens dynamically based on role
+    final screens = [
+      const HomeScreen(),
+      const SearchScreen(),
+      const CartScreen(),
+      const ProfileScreen(),
+      if (isStaff) const PayoutsScreen(),  // only added if superuser
+    ];
+
+    final navItems = [
+      const BottomNavigationBarItem(
+        icon: Icon(Icons.home_outlined),
+        activeIcon: Icon(Icons.home),
+        label: 'Home',
+      ),
+      const BottomNavigationBarItem(
+        icon: Icon(Icons.search),
+        label: 'Search',
+      ),
+      BottomNavigationBarItem(
+        icon: Consumer<CartProvider>(
+          builder: (context, cart, child) => Badge(
+            isLabelVisible: cart.itemCount > 0,
+            label: Text('${cart.itemCount}'),
+            backgroundColor: AppTheme.secondaryColor,
+            child: const Icon(Icons.shopping_cart_outlined),
+          ),
+        ),
+        activeIcon: Consumer<CartProvider>(
+          builder: (context, cart, child) => Badge(
+            isLabelVisible: cart.itemCount > 0,
+            label: Text('${cart.itemCount}'),
+            backgroundColor: AppTheme.secondaryColor,
+            child: const Icon(Icons.shopping_cart),
+          ),
+        ),
+        label: 'Cart',
+      ),
+      const BottomNavigationBarItem(
+        icon: Icon(Icons.person_outline),
+        activeIcon: Icon(Icons.person),
+        label: 'Profile',
+      ),
+      if (isStaff)
+        const BottomNavigationBarItem(
+          icon: Icon(Icons.account_balance_wallet_outlined),
+          activeIcon: Icon(Icons.account_balance_wallet),
+          label: 'Payouts',
+        ),
+    ];
+
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: _screens,
+        children: screens,
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -43,51 +92,8 @@ class _MainScreenState extends State<MainScreen> {
         ),
         child: BottomNavigationBar(
           currentIndex: _currentIndex,
-          onTap: (index) {
-            setState(() {
-              _currentIndex = index;
-            });
-          },
-          items: [
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home),
-              label: 'Home',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.search),
-              activeIcon: Icon(Icons.search),
-              label: 'Search',
-            ),
-            BottomNavigationBarItem(
-              icon: Consumer<CartProvider>(
-                builder: (context, cart, child) {
-                  return Badge(
-                    isLabelVisible: cart.itemCount > 0,
-                    label: Text('${cart.itemCount}'),
-                    backgroundColor: AppTheme.secondaryColor,
-                    child: const Icon(Icons.shopping_cart_outlined),
-                  );
-                },
-              ),
-              activeIcon: Consumer<CartProvider>(
-                builder: (context, cart, child) {
-                  return Badge(
-                    isLabelVisible: cart.itemCount > 0,
-                    label: Text('${cart.itemCount}'),
-                    backgroundColor: AppTheme.secondaryColor,
-                    child: const Icon(Icons.shopping_cart),
-                  );
-                },
-              ),
-              label: 'Cart',
-            ),
-            const BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person),
-              label: 'Profile',
-            ),
-          ],
+          onTap: (index) => setState(() => _currentIndex = index),
+          items: navItems,
         ),
       ),
     );

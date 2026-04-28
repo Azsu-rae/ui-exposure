@@ -40,6 +40,7 @@ class UserModel {
   final String? profilePicture;
   final String? wilaya;
   final String? address;
+  final bool   isStaff;
   final bool   isActivated;
   final String activeMode;   // "BUYER" or "SELLER"
 
@@ -53,6 +54,7 @@ class UserModel {
     this.address,
     required this.isActivated,
     required this.activeMode,
+    required this.isStaff,
   });
 
   bool get isSellerMode => isActivated && activeMode == "SELLER";
@@ -67,6 +69,7 @@ class UserModel {
     wilaya:         json['wilaya'],
     address:        json['address'],
     isActivated:    json['is_activated'] ?? false,
+    isStaff:        json['is_staff'] ?? false,
     activeMode:     json['active_mode']  ?? 'BUYER',
   );
 }
