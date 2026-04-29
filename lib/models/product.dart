@@ -2,6 +2,7 @@ enum ProductStatus { approved, blocked }
 
 class Product {
   final String id;
+  final String? postId;
   final String name;
   final String description;
   final double price;
@@ -18,6 +19,7 @@ class Product {
 
   const Product({
     required this.id,
+    this.postId,
     required this.name,
     required this.description,
     required this.price,
@@ -36,6 +38,7 @@ class Product {
   bool get isBlocked => status == ProductStatus.blocked;
 
   Product copyWith({
+    String? postId,
     String? name,
     String? description,
     double? price,
@@ -47,6 +50,7 @@ class Product {
   }) {
     return Product(
       id: id,
+      postId: postId ?? this.postId,
       name: name ?? this.name,
       description: description ?? this.description,
       price: price ?? this.price,

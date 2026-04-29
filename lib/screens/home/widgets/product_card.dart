@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../models/product.dart';
 import '../../../providers/product_provider.dart';
-import '../../../data/mock_data.dart';
+import '../../../theme/ui_helpers.dart';
 import '../../../theme/app_theme.dart';
 
 class ProductCard extends StatelessWidget {
@@ -79,19 +79,21 @@ class ProductCard extends StatelessWidget {
             Container(
               height: 280,
               width: double.infinity,
-              color: Color(
-                MockData.productColors[product.imageUrl] ?? 0xFF6C63FF,
-              ),
-              child: Center(
-                child: Icon(
-                  IconData(
-                    MockData.productIcons[product.imageUrl] ?? 0xf37c,
-                    fontFamily: 'MaterialIcons',
-                  ),
-                  size: 80,
-                  color: Colors.white.withAlpha(204),
-                ),
-              ),
+              color: Colors.grey.shade100,
+              child: product.imageUrl.startsWith('http')
+                  ? Image.network(
+                      product.imageUrl,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: 280,
+                    )
+                  : Center(
+                      child: Icon(
+                        Icons.image_not_supported_outlined,
+                        size: 80,
+                        color: Colors.grey.shade400,
+                      ),
+                    ),
             ),
             // Action buttons
             Padding(

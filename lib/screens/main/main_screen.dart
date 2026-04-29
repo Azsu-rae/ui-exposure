@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/cart_provider.dart';
-import '../../providers/auth_provider.dart';  // wherever you store user info
+import '../../providers/auth_provider.dart';
+import '../../providers/product_provider.dart';
+import '../../providers/store_provider.dart';
+import '../../providers/order_provider.dart';
 import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import '../search/search_screen.dart';
 import '../cart/cart_screen.dart';
 import '../profile/profile_screen.dart';
-import '../admin/payouts_screen.dart';  // new screen
+import '../admin/payouts_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -18,6 +21,17 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Fetch data when the app logs in or starts at the main screen
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ProductProvider>().loadProducts();
+      context.read<StoreProvider>().loadStores();
+      context.read<OrderProvider>().loadOrders();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

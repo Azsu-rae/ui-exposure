@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import '../models/product.dart';
-import '../data/mock_data.dart';
+import '../services/product_service.dart';
 
 class ProductProvider extends ChangeNotifier {
-  final List<Product> _products = List.from(MockData.products);
+  List<Product> _products = [];
   final Set<String> _likedProductIds = {};
+  bool _isLoading = false;
 
   List<Product> get products => List.unmodifiable(_products);
+  bool get isLoading => _isLoading;
 
   List<Product> get approvedProducts =>
       _products.where((p) => !p.isBlocked).toList();
@@ -19,6 +21,20 @@ class ProductProvider extends ChangeNotifier {
       return _products.firstWhere((p) => p.id == id);
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<void> loadProducts() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      _products = await ProductService.fetchProducts();
+    } catch (e) {
+      print('Error fetching products: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 
@@ -64,36 +80,19 @@ class ProductProvider extends ChangeNotifier {
     required String storeId,
     required String storeName,
     required String storeAvatarUrl,
+    List<int>? imageBytes,
+    String? imageFilename,
   }) async {
-    // Simulate AI processing delay
-    await Future.delayed(const Duration(seconds: 2));
-
-    // Mock moderation logic
-    final lowerName = name.toLowerCase();
-    final lowerDesc = description.toLowerCase();
-    final isBlocked = lowerName.contains('drug') ||
-        lowerName.contains('weapon') ||
-        lowerName.contains('illegal') ||
-        lowerDesc.contains('drug') ||
-        lowerDesc.contains('weapon') ||
-        lowerDesc.contains('illegal');
-
-    final newProduct = Product(
-      id: 'p_${DateTime.now().millisecondsSinceEpoch}',
+    final success = await ProductService.addProduct(
       name: name,
       description: description,
-      price: price,
-      imageUrl: 'new_product',
+      price: price.toString(),
       storeId: storeId,
-      storeName: storeName,
-      storeAvatarUrl: storeAvatarUrl,
-      status: isBlocked ? ProductStatus.blocked : ProductStatus.approved,
-      blockReason: isBlocked ? 'AI detected policy violation' : null,
-      createdAt: DateTime.now(),
+      imageBytes: imageBytes,
+      imageFilename: imageFilename,
     );
 
-    _products.insert(0, newProduct);
-    notifyListeners();
-    return !isBlocked;
+    await loadProducts(); // Reload all products from backend
+    return success;
   }
 }

@@ -27,14 +27,19 @@ class ProfileScreen extends StatelessWidget {
                 CircleAvatar(
                   radius: 50,
                   backgroundColor: AppTheme.primaryColor,
-                  child: Text(
-                    user.username[0].toUpperCase(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  backgroundImage: user.profilePicture != null && user.profilePicture!.startsWith('http')
+                      ? NetworkImage(user.profilePicture!)
+                      : null,
+                  child: user.profilePicture != null && user.profilePicture!.startsWith('http')
+                      ? null
+                      : Text(
+                          user.username.isNotEmpty ? user.username[0].toUpperCase() : 'U',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 32,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
                 const SizedBox(height: 16),
 
@@ -89,8 +94,18 @@ class ProfileScreen extends StatelessWidget {
                   _ProfileMenuItem(
                     icon:  Icons.store_outlined,
                     title: 'My Store',
-                    onTap: () =>
-                        Navigator.of(context).pushNamed('/store-profile'),
+                    onTap: () {
+                      if (user.storeId != null) {
+                        Navigator.of(context).pushNamed(
+                          '/store-profile',
+                          arguments: user.storeId,
+                        );
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Store ID missing. Please log out and back in.')),
+                        );
+                      }
+                    },
                   ),
                   _ProfileMenuItem(
                     icon:  Icons.add_business_outlined,

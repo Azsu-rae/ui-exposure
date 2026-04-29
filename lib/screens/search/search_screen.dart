@@ -1,8 +1,9 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/product_provider.dart';
 import '../../models/product.dart';
-import '../../data/mock_data.dart';
+import '../../theme/ui_helpers.dart';
 import '../../theme/app_theme.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -173,22 +174,24 @@ class _ProductGridItem extends StatelessWidget {
               flex: 3,
               child: Container(
                 width: double.infinity,
-                decoration: BoxDecoration(
-                  color: Color(
-                    MockData.productColors[product.imageUrl] ?? 0xFF6C63FF,
-                  ),
-                  borderRadius: const BorderRadius.vertical(
+                decoration: const BoxDecoration(
+                  borderRadius: BorderRadius.vertical(
                     top: Radius.circular(16),
                   ),
                 ),
-                child: Center(
-                  child: Icon(
-                    IconData(
-                      MockData.productIcons[product.imageUrl] ?? 0xf37c,
-                      fontFamily: 'MaterialIcons',
-                    ),
-                    size: 48,
-                    color: Colors.white.withAlpha(204),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(16),
+                  ),
+                  child: Image.network(
+                    '${kIsWeb ? 'http://127.0.0.1:8000' : 'http://10.0.2.2:8000'}${product.imageUrl}',
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Container(
+                        color: Colors.grey.shade200,
+                        child: const Icon(Icons.image_not_supported, color: Colors.grey),
+                      );
+                    },
                   ),
                 ),
               ),

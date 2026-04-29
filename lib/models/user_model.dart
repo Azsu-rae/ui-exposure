@@ -43,6 +43,7 @@ class UserModel {
   final bool   isStaff;
   final bool   isActivated;
   final String activeMode;   // "BUYER" or "SELLER"
+  final String? storeId;
 
   const UserModel({
     required this.id,
@@ -55,21 +56,30 @@ class UserModel {
     required this.isActivated,
     required this.activeMode,
     required this.isStaff,
+    this.storeId,
   });
 
   bool get isSellerMode => isActivated && activeMode == "SELLER";
   bool get isBuyerMode  => activeMode == "BUYER";
 
-  factory UserModel.fromJson(Map<String, dynamic> json) => UserModel(
-    id:             json['id'],
-    username:       json['username'],
-    email:          json['email'],
-    phone:          json['phone'],
-    profilePicture: json['profile_picture'],
-    wilaya:         json['wilaya'],
-    address:        json['address'],
-    isActivated:    json['is_activated'] ?? false,
-    isStaff:        json['is_staff'] ?? false,
-    activeMode:     json['active_mode']  ?? 'BUYER',
-  );
+  factory UserModel.fromJson(Map<String, dynamic> json) {
+    String? parsedStoreId;
+    if (json['seller_profile'] != null && json['seller_profile']['store'] != null) {
+      parsedStoreId = json['seller_profile']['store']['id']?.toString();
+    }
+
+    return UserModel(
+      id:             json['id'],
+      username:       json['username'],
+      email:          json['email'],
+      phone:          json['phone'],
+      profilePicture: json['profile_picture'],
+      wilaya:         json['wilaya'],
+      address:        json['address'],
+      isActivated:    json['is_activated'] ?? false,
+      isStaff:        json['is_staff'] ?? false,
+      activeMode:     json['active_mode']  ?? 'BUYER',
+      storeId:        parsedStoreId,
+    );
+  }
 }

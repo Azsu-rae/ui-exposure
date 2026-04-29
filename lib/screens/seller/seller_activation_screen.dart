@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+import 'dart:io';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/auth_service.dart';
@@ -29,6 +31,10 @@ class _SellerActivationScreenState extends State<SellerActivationScreen> {
   final _storeDescController   = TextEditingController();
   final _storeCityController   = TextEditingController();
   final _storeWilayaController = TextEditingController();
+  final _ccpController         = TextEditingController();
+
+  XFile? _logoImage;
+  XFile? _idDocumentImage;
 
   bool _loading = false;
 
@@ -42,6 +48,7 @@ class _SellerActivationScreenState extends State<SellerActivationScreen> {
     _storeDescController.dispose();
     _storeCityController.dispose();
     _storeWilayaController.dispose();
+    _ccpController.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -81,37 +88,51 @@ class _SellerActivationScreenState extends State<SellerActivationScreen> {
     try {
       final token = await AuthService.getAccessToken();
 
-      // ── platform-aware URL ────────────────────────────────────────────────
       final url = '${AuthService.baseUrl}/activate-seller/';
 
-      final res = await http.post(
-        Uri.parse(url),
-        headers: {
-          'Content-Type':  'application/json',
-          'Authorization': 'Bearer $token',
-        },
-        body: jsonEncode({
-          'phone':             _phoneController.text.trim(),
-          'wilaya':            _wilayaController.text.trim(),
-          'address':           _addressController.text.trim(),
-          'bio':               _bioController.text.trim(),
-          'store_name':        _storeNameController.text.trim(),
-          'store_description': _storeDescController.text.trim(),
-          'store_city':        _storeCityController.text.trim(),
-          'store_wilaya':      _storeWilayaController.text.trim(),
-        }),
-      );
+      final request = http.MultipartRequest('POST', Uri.parse(url));
+      request.headers['Authorization'] = 'Bearer $token';
+      
+      request.fields['phone'] = _phoneController.text.trim();
+      request.fields['wilaya'] = _wilayaController.text.trim();
+      request.fields['address'] = _addressController.text.trim();
+      request.fields['bio'] = _bioController.text.trim();
+      request.fields['store_name'] = _storeNameController.text.trim();
+      request.fields['store_description'] = _storeDescController.text.trim();
+      request.fields['store_city'] = _storeCityController.text.trim();
+      request.fields['store_wilaya'] = _storeWilayaController.text.trim();
+      request.fields['ccp'] = _ccpController.text.trim();
+      
+      if (_logoImage != null) {
+        if (kIsWeb) {
+          final bytes = await _logoImage!.readAsBytes();
+          request.files.add(http.MultipartFile.fromBytes('logo', bytes, filename: _logoImage!.name));
+        } else {
+          request.files.add(await http.MultipartFile.fromPath('logo', _logoImage!.path));
+        }
+      }
+      if (_idDocumentImage != null) {
+        if (kIsWeb) {
+          final bytes = await _idDocumentImage!.readAsBytes();
+          request.files.add(http.MultipartFile.fromBytes('id_document', bytes, filename: _idDocumentImage!.name));
+        } else {
+          request.files.add(await http.MultipartFile.fromPath('id_document', _idDocumentImage!.path));
+        }
+      }
+
+      final resClient = await request.send();
+      final resBody = await resClient.stream.bytesToString();
 
       if (!mounted) return;
 
-      if (res.statusCode == 201) {
+      if (resClient.statusCode == 201) {
         // refresh local user so is_activated=true is reflected everywhere
         await context.read<AuthProvider>().restoreSession();
 
         _showSnack('🎉 Seller account activated!', color: Colors.green);
         Navigator.of(context).pushReplacementNamed('/main');
       } else {
-        final body  = jsonDecode(res.body) as Map<String, dynamic>;
+        final body  = jsonDecode(resBody) as Map<String, dynamic>;
         final error = body['detail'] ?? body.toString();
         _showSnack(error, color: Colors.red);
       }
@@ -161,12 +182,25 @@ class _SellerActivationScreenState extends State<SellerActivationScreen> {
                   wilayaController:  _wilayaController,
                   addressController: _addressController,
                   bioController:     _bioController,
+                  idDocumentImage:   _idDocumentImage,
+                  onPickIdDocument:  () async {
+                    final picker = ImagePicker();
+                    final image = await picker.pickImage(source: ImageSource.gallery);
+                    if (image != null) setState(() => _idDocumentImage = image);
+                  },
                 ),
                 _StoreInfoPage(
                   nameController:   _storeNameController,
                   descController:   _storeDescController,
                   cityController:   _storeCityController,
                   wilayaController: _storeWilayaController,
+                  ccpController:    _ccpController,
+                  logoImage:        _logoImage,
+                  onPickLogo:       () async {
+                    final picker = ImagePicker();
+                    final image = await picker.pickImage(source: ImageSource.gallery);
+                    if (image != null) setState(() => _logoImage = image);
+                  },
                 ),
               ],
             ),
@@ -276,12 +310,16 @@ class _PersonalInfoPage extends StatelessWidget {
   final TextEditingController wilayaController;
   final TextEditingController addressController;
   final TextEditingController bioController;
+  final XFile? idDocumentImage;
+  final VoidCallback onPickIdDocument;
 
   const _PersonalInfoPage({
     required this.phoneController,
     required this.wilayaController,
     required this.addressController,
     required this.bioController,
+    required this.idDocumentImage,
+    required this.onPickIdDocument,
   });
 
   @override
@@ -332,6 +370,18 @@ class _PersonalInfoPage extends StatelessWidget {
             icon:       Icons.info_outline,
             maxLines:   3,
           ),
+          const SizedBox(height: 16),
+          const Text(
+            'ID Document (optional)',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          _ImagePickerBox(
+            image: idDocumentImage,
+            label: 'Tap to upload Identity Document',
+            onTap: onPickIdDocument,
+          ),
+          const SizedBox(height: 32),
         ],
       ),
     );
@@ -344,12 +394,18 @@ class _StoreInfoPage extends StatelessWidget {
   final TextEditingController descController;
   final TextEditingController cityController;
   final TextEditingController wilayaController;
+  final TextEditingController ccpController;
+  final XFile? logoImage;
+  final VoidCallback onPickLogo;
 
   const _StoreInfoPage({
     required this.nameController,
     required this.descController,
     required this.cityController,
     required this.wilayaController,
+    required this.ccpController,
+    required this.logoImage,
+    required this.onPickLogo,
   });
 
   @override
@@ -398,7 +454,67 @@ class _StoreInfoPage extends StatelessWidget {
             label:      'City *',
             icon:       Icons.location_on_outlined,
           ),
+          const SizedBox(height: 16),
+          _Field(
+            controller: ccpController,
+            label:      'CCP Account Number',
+            icon:       Icons.account_balance_outlined,
+            keyboard:   TextInputType.number,
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Store Logo (optional)',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          _ImagePickerBox(
+            image: logoImage,
+            label: 'Tap to upload Store Logo',
+            onTap: onPickLogo,
+          ),
+          const SizedBox(height: 32),
         ],
+      ),
+    );
+  }
+}
+
+class _ImagePickerBox extends StatelessWidget {
+  final XFile? image;
+  final String label;
+  final VoidCallback onTap;
+
+  const _ImagePickerBox({required this.image, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: image != null ? AppTheme.primaryColor.withAlpha(26) : Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: image != null ? AppTheme.primaryColor : Colors.grey.shade300),
+          ),
+          child: image != null
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: kIsWeb 
+                     ? Image.network(image!.path, fit: BoxFit.contain)
+                     : Image.file(File(image!.path), fit: BoxFit.contain),
+                )
+              : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.add_photo_alternate_outlined, color: Colors.grey.shade400, size: 32),
+                    const SizedBox(height: 8),
+                    Text(label, style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
+                  ],
+                ),
+        ),
       ),
     );
   }

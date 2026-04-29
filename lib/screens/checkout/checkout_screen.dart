@@ -34,26 +34,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     final address = '${_addressController.text.trim()}, ${_cityController.text.trim()}'.trim();
 
-    // 1 — place order locally (keeps your existing mock logic unchanged)
-    orderProvider.placeOrder(
-      items:           cart.items,
-      totalPrice:      cart.totalPrice,
-      shippingAddress: address.isEmpty ? '123 Default Street, Algiers' : address,
-      paymentMethod:   _paymentMethod == 'cash' ? 'Cash on Delivery' : 'Card',
-    );
-
-    // 2 — generate a temp order id for the payment API
-    //     (replace with real order ID once you connect OrderProvider to your API)
-    final tempOrderId = 'ORD-${DateTime.now().millisecondsSinceEpoch}';
-
     setState(() => _loading = true);
 
     try {
-      // 3 — call your payment API
-      final checkoutUrl = await PaymentService.createPayment(
-        orderId: tempOrderId,
-        amount:  cart.totalPrice,
-        method:  _paymentMethod, // 'cash' or 'card'
+      // 1 — Call backend to create the order and return payment url if applicable
+      final checkoutUrl = await orderProvider.placeOrder(
+        items:           cart.items,
+        totalPrice:      cart.totalPrice,
+        shippingAddress: address.isEmpty ? '123 Default Street, Algiers' : address,
+        paymentMethod:   _paymentMethod,
       );
 
       cart.clear();
@@ -61,12 +50,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
 
-      // 4 — CARD: open Chargily checkout URL in browser
+      // 2 — CARD: open Chargily checkout URL in browser
       if (_paymentMethod == 'card' && checkoutUrl != null) {
         final uri = Uri.parse(checkoutUrl);
-        if (await canLaunchUrl(uri)) {
+        try {
           await launchUrl(uri, mode: LaunchMode.externalApplication);
-        } else {
+        } catch (e) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Could not open payment page')),
@@ -75,7 +64,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return;
       }
 
-      // 5 — CASH: show success dialog
+      // 3 — CASH: show success dialog
       _showSuccessDialog();
 
     } catch (e) {
@@ -83,7 +72,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content:         Text('Payment failed: ${e.toString().replaceFirst('Exception: ', '')}'),
+          content:         Text('Order failed: ${e.toString().replaceFirst('Exception: ', '')}'),
           backgroundColor: Colors.red,
         ),
       );
