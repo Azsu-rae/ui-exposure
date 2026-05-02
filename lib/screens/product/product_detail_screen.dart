@@ -106,6 +106,32 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   );
                 },
               ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                onSelected: (value) {
+                  if (value == 'make_post') {
+                    Navigator.of(context).pushNamed(
+                      '/create-post',
+                      arguments: product.id,
+                    );
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem<String>(
+                    value: 'make_post',
+                    child: Row(
+                      children: [
+                        Icon(Icons.post_add_outlined, size: 20),
+                        SizedBox(width: 10),
+                        Text('Make a Post'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
           SliverToBoxAdapter(
