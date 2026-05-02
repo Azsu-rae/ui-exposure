@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:io';
 import '../../providers/auth_provider.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/store_provider.dart';
@@ -16,7 +19,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
   final _nameController = TextEditingController();
   final _descController = TextEditingController();
   final _priceController = TextEditingController();
-  bool _imageSelected = false;
+  XFile? _selectedImage;
 
   @override
   void dispose() {
@@ -24,6 +27,16 @@ class _AddProductScreenState extends State<AddProductScreen> {
     _descController.dispose();
     _priceController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final image = await picker.pickImage(source: ImageSource.gallery);
+    if (image != null) {
+      setState(() {
+        _selectedImage = image;
+      });
+    }
   }
 
   Future<void> _submitProduct() async {
@@ -38,9 +51,19 @@ class _AddProductScreenState extends State<AddProductScreen> {
     final productProvider = context.read<ProductProvider>();
     final storeProvider = context.read<StoreProvider>();
 
-    final stores = storeProvider.getStoresByOwner(auth.currentUser!.id);
-    if (stores.isEmpty) return;
-    final store = stores.first;
+    final user   = auth.user;
+    final stores = user != null
+        ? storeProvider.getStoresByOwner(user.id.toString())
+        : [];
+    
+    // Fall back to stored store id if empty owner array
+    final storeId = stores.isNotEmpty ? stores.first.id : user?.storeId;
+    if (storeId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not find your store')),
+      );
+      return;
+    }
 
     // Show loading dialog
     showDialog(
@@ -64,7 +87,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
             ),
             SizedBox(height: 24),
             Text(
-              'Analyzing product with AI...',
+              'Processing...',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
@@ -72,7 +95,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
             ),
             SizedBox(height: 8),
             Text(
-              'Checking for policy violations',
+              'Uploading image and evaluating with AI',
               style: TextStyle(
                 color: AppTheme.textSecondary,
                 fontSize: 14,
@@ -84,14 +107,34 @@ class _AddProductScreenState extends State<AddProductScreen> {
       ),
     );
 
-    final approved = await productProvider.addProduct(
-      name: _nameController.text,
-      description: _descController.text,
-      price: double.tryParse(_priceController.text) ?? 0,
-      storeId: store.id,
-      storeName: store.name,
-      storeAvatarUrl: store.avatarUrl,
-    );
+    bool approved = false;
+    try {
+      List<int>? bytes;
+      String? filename;
+      
+      if (_selectedImage != null) {
+        bytes = await _selectedImage!.readAsBytes();
+        filename = _selectedImage!.name;
+      }
+
+      approved = await productProvider.addProduct(
+        name: _nameController.text,
+        description: _descController.text,
+        price: double.tryParse(_priceController.text) ?? 0,
+        storeId: storeId,
+        storeName: stores.isNotEmpty ? stores.first.name : 'My Store',
+        storeAvatarUrl: 'TZ',
+        imageBytes: bytes,
+        imageFilename: filename,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e')),
+      );
+      return;
+    }
 
     if (!mounted) return;
     Navigator.of(context).pop(); // Close loading dialog
@@ -134,7 +177,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
             Text(
               approved
                   ? 'Your product has been published successfully'
-                  : 'This product violates marketplace policies',
+                  : 'This product violates marketplace policies based on AI screening',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: AppTheme.textSecondary,
@@ -159,7 +202,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Illegal or restricted item detected by AI moderation',
+                        'Illegal or restricted item detected by Ultralytics AI',
                         style: TextStyle(
                           color: AppTheme.errorColor,
                           fontSize: 13,
@@ -205,65 +248,51 @@ class _AddProductScreenState extends State<AddProductScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Image upload mock
+            // Image upload
             GestureDetector(
-              onTap: () {
-                setState(() {
-                  _imageSelected = true;
-                });
-              },
-              child: Container(
-                width: double.infinity,
-                height: 200,
-                decoration: BoxDecoration(
-                  color: _imageSelected
-                      ? AppTheme.primaryColor.withAlpha(26)
-                      : Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: _imageSelected
-                        ? AppTheme.primaryColor
-                        : Colors.grey.shade300,
-                    style: BorderStyle.solid,
-                    width: _imageSelected ? 2 : 1,
+              onTap: _pickImage,
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: _selectedImage != null
+                        ? AppTheme.primaryColor.withAlpha(26)
+                        : Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: _selectedImage != null
+                          ? AppTheme.primaryColor
+                          : Colors.grey.shade300,
+                      style: BorderStyle.solid,
+                      width: _selectedImage != null ? 2 : 1,
+                    ),
                   ),
+                  child: _selectedImage != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: kIsWeb 
+                             ? Image.network(_selectedImage!.path, fit: BoxFit.contain)
+                             : Image.file(File(_selectedImage!.path), fit: BoxFit.contain),
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.add_photo_alternate_outlined,
+                              size: 48,
+                              color: Colors.grey.shade400,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Tap to upload product image',
+                              style: TextStyle(
+                                color: Colors.grey.shade500,
+                              ),
+                            ),
+                          ],
+                        ),
                 ),
-                child: _imageSelected
-                    ? Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.image,
-                            size: 60,
-                            color: AppTheme.primaryColor,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Image selected',
-                            style: TextStyle(
-                              color: AppTheme.primaryColor,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.add_photo_alternate_outlined,
-                            size: 48,
-                            color: Colors.grey.shade400,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Tap to upload product image',
-                            style: TextStyle(
-                              color: Colors.grey.shade500,
-                            ),
-                          ),
-                        ],
-                      ),
               ),
             ),
             const SizedBox(height: 24),

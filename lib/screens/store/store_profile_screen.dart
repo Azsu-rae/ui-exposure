@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/store_provider.dart';
 import '../../providers/product_provider.dart';
-import '../../data/mock_data.dart';
+import '../../theme/ui_helpers.dart';
 import '../../theme/app_theme.dart';
 
 class StoreProfileScreen extends StatelessWidget {
@@ -63,14 +63,19 @@ class StoreProfileScreen extends StatelessWidget {
                           CircleAvatar(
                             radius: 32,
                             backgroundColor: AppTheme.primaryColor,
-                            child: Text(
-                              store.avatarUrl,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                            backgroundImage: store.avatarUrl.startsWith('http')
+                                ? NetworkImage(store.avatarUrl)
+                                : null,
+                            child: store.avatarUrl.startsWith('http')
+                                ? null
+                                : Text(
+                                    store.avatarUrl.isNotEmpty ? store.avatarUrl[0].toUpperCase() : 'S',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
@@ -186,30 +191,37 @@ class StoreProfileScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: Color(
-                                      MockData.productColors[
-                                              product.imageUrl] ??
-                                          0xFF6C63FF,
-                                    ),
-                                    borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(16),
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      IconData(
-                                        MockData.productIcons[
-                                                product.imageUrl] ??
-                                            0xf37c,
-                                        fontFamily: 'MaterialIcons',
+                                child: product.imageUrl.startsWith('http')
+                                    ? ClipRRect(
+                                        borderRadius: const BorderRadius.vertical(
+                                          top: Radius.circular(16),
+                                        ),
+                                        child: Image.network(
+                                          product.imageUrl,
+                                          width: double.infinity,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      )
+                                    : Container(
+                                        decoration: BoxDecoration(
+                                          color: Color(
+                                            UIHelpers.getColorForProduct(product.imageUrl),
+                                          ),
+                                          borderRadius: const BorderRadius.vertical(
+                                            top: Radius.circular(16),
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Icon(
+                                            IconData(
+                                              UIHelpers.getIconForProduct(product.imageUrl),
+                                              fontFamily: 'MaterialIcons',
+                                            ),
+                                            size: 40,
+                                            color: Colors.white.withAlpha(204),
+                                          ),
+                                        ),
                                       ),
-                                      size: 40,
-                                      color: Colors.white.withAlpha(204),
-                                    ),
-                                  ),
-                                ),
                               ),
                               Padding(
                                 padding: const EdgeInsets.all(10),

@@ -1,18 +1,34 @@
 import 'package:flutter/material.dart';
 import '../models/store.dart';
-import '../data/mock_data.dart';
+import '../services/store_service.dart';
 
 class StoreProvider extends ChangeNotifier {
-  final List<Store> _stores = List.from(MockData.stores);
+  List<Store> _stores = [];
   final Set<String> _followedStoreIds = {};
+  bool _isLoading = false;
 
   List<Store> get stores => List.unmodifiable(_stores);
+  bool get isLoading => _isLoading;
 
   Store? getStoreById(String id) {
     try {
       return _stores.firstWhere((s) => s.id == id);
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<void> loadStores() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      _stores = await StoreService.fetchStores();
+    } catch (e) {
+      print('Error fetching stores: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
   }
 

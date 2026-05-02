@@ -3,11 +3,55 @@ import 'package:provider/provider.dart';
 import '../../models/comment.dart';
 import '../../providers/product_provider.dart';
 import '../../providers/cart_provider.dart';
-import '../../data/mock_data.dart';
+import '../../theme/ui_helpers.dart';
 import '../../theme/app_theme.dart';
 
-class ProductDetailScreen extends StatelessWidget {
+import '../../services/product_service.dart';
+
+class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({super.key});
+
+  @override
+  State<ProductDetailScreen> createState() => _ProductDetailScreenState();
+}
+
+class _ProductDetailScreenState extends State<ProductDetailScreen> {
+  List<dynamic> comments = [];
+  bool isLoadingReviews = true;
+  int _selectedStars = 5;
+  final TextEditingController _reviewController = TextEditingController();
+
+  Future<void> _loadReviews(String? postId) async {
+    if (postId == null) {
+      setState(() => isLoadingReviews = false);
+      return;
+    }
+    final fetched = await ProductService.fetchReviews(postId);
+    setState(() {
+      comments = fetched;
+      isLoadingReviews = false;
+    });
+  }
+
+  Future<void> _submitReview(String? postId) async {
+    if (postId == null || _reviewController.text.trim().isEmpty) return;
+    final success = await ProductService.addReview(
+        postId, _selectedStars, _reviewController.text.trim());
+    if (success) {
+      _reviewController.clear();
+      _loadReviews(postId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Review added successfully!')));
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _reviewController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,9 +64,9 @@ class ProductDetailScreen extends StatelessWidget {
       );
     }
 
-    final comments = MockData.comments
-        .where((c) => c.productId == productId)
-        .toList();
+    if (isLoadingReviews) {
+      _loadReviews(product.postId);
+    }
 
     return Scaffold(
       body: CustomScrollView(
@@ -35,19 +79,21 @@ class ProductDetailScreen extends StatelessWidget {
               background: Hero(
                 tag: 'product_${product.id}',
                 child: Container(
-                  color: Color(
-                    MockData.productColors[product.imageUrl] ?? 0xFF6C63FF,
-                  ),
-                  child: Center(
-                    child: Icon(
-                      IconData(
-                        MockData.productIcons[product.imageUrl] ?? 0xf37c,
-                        fontFamily: 'MaterialIcons',
-                      ),
-                      size: 100,
-                      color: Colors.white.withAlpha(204),
-                    ),
-                  ),
+                  color: Colors.grey.shade100,
+                  child: product.imageUrl.startsWith('http')
+                      ? Image.network(
+                          product.imageUrl,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          height: 350,
+                        )
+                      : Center(
+                          child: Icon(
+                            Icons.image_not_supported_outlined,
+                            size: 100,
+                            color: Colors.grey.shade400,
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -81,14 +127,21 @@ class ProductDetailScreen extends StatelessWidget {
                         CircleAvatar(
                           radius: 16,
                           backgroundColor: AppTheme.primaryColor,
-                          child: Text(
-                            product.storeAvatarUrl,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                          backgroundImage: product.storeAvatarUrl.startsWith('http')
+                              ? NetworkImage(product.storeAvatarUrl)
+                              : null,
+                          child: product.storeAvatarUrl.startsWith('http')
+                              ? null
+                              : Text(
+                                  product.storeAvatarUrl.isNotEmpty
+                                      ? product.storeAvatarUrl[0].toUpperCase()
+                                      : 'S',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                         ),
                         const SizedBox(width: 8),
                         Text(
@@ -206,16 +259,68 @@ class ProductDetailScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 24),
-                  // Comments
+                  // Comments Section Heading
                   Text(
-                    'Comments (${comments.length})',
+                    'Reviews & Comments (${comments.length})',
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  if (comments.isEmpty)
+                  
+                  // CREATE REVIEW UI
+                  if (product.postId != null)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Write a Review', style: TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: List.generate(5, (index) {
+                              return GestureDetector(
+                                onTap: () => setState(() => _selectedStars = index + 1),
+                                child: Icon(
+                                  index < _selectedStars ? Icons.star : Icons.star_border,
+                                  color: Colors.amber,
+                                  size: 28,
+                                ),
+                              );
+                            }),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _reviewController,
+                                  decoration: InputDecoration(
+                                    hintText: 'Share your thoughts...',
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              IconButton(
+                                icon: const Icon(Icons.send, color: AppTheme.primaryColor),
+                                onPressed: () => _submitReview(product.postId),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+
+                  if (comments.isEmpty && !isLoadingReviews)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Center(
@@ -224,8 +329,11 @@ class ProductDetailScreen extends StatelessWidget {
                           style: TextStyle(color: Colors.grey.shade500),
                         ),
                       ),
-                    ),
-                  ...comments.map((c) => _CommentTile(comment: c)),
+                    )
+                  else if (isLoadingReviews)
+                    const Center(child: CircularProgressIndicator())
+                  else
+                    ...comments.map((c) => _CommentTile(commentData: c)),
                   const SizedBox(height: 100),
                 ],
               ),
@@ -255,10 +363,12 @@ class ProductDetailScreen extends StatelessWidget {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('${product.name} added to cart'),
+                        duration: const Duration(seconds: 3),
                         action: SnackBarAction(
                           label: 'VIEW CART',
                           onPressed: () {
-                            Navigator.of(context).pop();
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            Navigator.of(context).pushNamed('/cart');
                           },
                         ),
                       ),
@@ -288,12 +398,20 @@ class ProductDetailScreen extends StatelessWidget {
 }
 
 class _CommentTile extends StatelessWidget {
-  final Comment comment;
+  final dynamic commentData;
 
-  const _CommentTile({required this.comment});
+  const _CommentTile({required this.commentData});
 
   @override
   Widget build(BuildContext context) {
+    final userName = commentData['user'] ?? 'Anonymous';
+    final userAvatar = userName.isNotEmpty ? userName[0].toUpperCase() : 'U';
+    final text = commentData['comment'] ?? '';
+    final stars = commentData['stars'] ?? 5;
+    final createdAt = commentData['created_at'] != null 
+        ? DateTime.tryParse(commentData['created_at']) ?? DateTime.now() 
+        : DateTime.now();
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Row(
@@ -303,7 +421,7 @@ class _CommentTile extends StatelessWidget {
             radius: 18,
             backgroundColor: AppTheme.secondaryColor.withAlpha(51),
             child: Text(
-              comment.userAvatar,
+              userAvatar,
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
@@ -319,15 +437,26 @@ class _CommentTile extends StatelessWidget {
                 Row(
                   children: [
                     Text(
-                      comment.userName,
+                      userName,
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    Row(
+                      children: List.generate(
+                        5,
+                        (i) => Icon(
+                          i < stars ? Icons.star : Icons.star_border,
+                          size: 14,
+                          color: Colors.amber,
+                        ),
+                      ),
+                    ),
                     const Spacer(),
                     Text(
-                      _timeAgo(comment.createdAt),
+                      _timeAgo(createdAt),
                       style: TextStyle(
                         color: Colors.grey.shade500,
                         fontSize: 12,
@@ -337,7 +466,7 @@ class _CommentTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  comment.text,
+                  text,
                   style: const TextStyle(
                     color: AppTheme.textSecondary,
                     fontSize: 14,

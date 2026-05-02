@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../models/product.dart';
 import '../../../providers/product_provider.dart';
-import '../../../data/mock_data.dart';
 import '../../../theme/app_theme.dart';
 
 class ProductCard extends StatelessWidget {
@@ -12,10 +11,16 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFEEEEEE), width: 1),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
+        borderRadius: BorderRadius.circular(16),
         onTap: () {
           Navigator.of(context).pushNamed(
             '/product-detail',
@@ -25,26 +30,24 @@ class ProductCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Store header
+            // ── Store header ────────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
               child: Row(
                 children: [
                   GestureDetector(
-                    onTap: () {
-                      Navigator.of(context).pushNamed(
-                        '/store-profile',
-                        arguments: product.storeId,
-                      );
-                    },
+                    onTap: () => Navigator.of(context).pushNamed(
+                      '/store-profile',
+                      arguments: product.storeId,
+                    ),
                     child: CircleAvatar(
-                      radius: 18,
+                      radius: 19,
                       backgroundColor: AppTheme.primaryColor,
                       child: Text(
                         product.storeAvatarUrl,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 12,
+                          fontSize: 11,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -53,51 +56,52 @@ class ProductCard extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: GestureDetector(
-                      onTap: () {
-                        Navigator.of(context).pushNamed(
-                          '/store-profile',
-                          arguments: product.storeId,
-                        );
-                      },
+                      onTap: () => Navigator.of(context).pushNamed(
+                        '/store-profile',
+                        arguments: product.storeId,
+                      ),
                       child: Text(
                         product.storeName,
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 14,
+                          color: Color(0xFF111111),
                         ),
                       ),
                     ),
                   ),
-                  Icon(
-                    Icons.more_horiz,
-                    color: Colors.grey.shade400,
-                  ),
+                  Icon(Icons.more_horiz, color: Colors.grey.shade400),
                 ],
               ),
             ),
-            // Product image
+
+            // ── Product image ───────────────────────────────────────
             Container(
               height: 280,
               width: double.infinity,
-              color: Color(
-                MockData.productColors[product.imageUrl] ?? 0xFF6C63FF,
-              ),
-              child: Center(
-                child: Icon(
-                  IconData(
-                    MockData.productIcons[product.imageUrl] ?? 0xf37c,
-                    fontFamily: 'MaterialIcons',
-                  ),
-                  size: 80,
-                  color: Colors.white.withAlpha(204),
-                ),
-              ),
+              color: const Color(0xFFF8F8F8),
+              child: product.imageUrl.startsWith('http')
+                  ? Image.network(
+                      product.imageUrl,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: 280,
+                    )
+                  : Center(
+                      child: Icon(
+                        Icons.image_not_supported_outlined,
+                        size: 72,
+                        color: Colors.grey.shade300,
+                      ),
+                    ),
             ),
-            // Action buttons
+
+            // ── Action row ──────────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
               child: Row(
                 children: [
+                  // Like
                   Consumer<ProductProvider>(
                     builder: (context, provider, _) {
                       final isLiked = provider.isLiked(product.id);
@@ -112,7 +116,7 @@ class ProductCard extends StatelessWidget {
                             key: ValueKey(isLiked),
                             color: isLiked
                                 ? AppTheme.secondaryColor
-                                : AppTheme.textSecondary,
+                                : const Color(0xFF888888),
                             size: 26,
                           ),
                         ),
@@ -120,20 +124,20 @@ class ProductCard extends StatelessWidget {
                     },
                   ),
                   const SizedBox(width: 16),
+                  // Comment
                   GestureDetector(
-                    onTap: () {
-                      Navigator.of(context).pushNamed(
-                        '/product-detail',
-                        arguments: product.id,
-                      );
-                    },
+                    onTap: () => Navigator.of(context).pushNamed(
+                      '/product-detail',
+                      arguments: product.id,
+                    ),
                     child: const Icon(
-                      Icons.chat_bubble_outline,
-                      color: AppTheme.textSecondary,
+                      Icons.chat_bubble_outline_rounded,
+                      color: Color(0xFF888888),
                       size: 24,
                     ),
                   ),
                   const SizedBox(width: 16),
+                  // Share
                   GestureDetector(
                     onTap: () {
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -145,33 +149,33 @@ class ProductCard extends StatelessWidget {
                     },
                     child: const Icon(
                       Icons.share_outlined,
-                      color: AppTheme.textSecondary,
+                      color: Color(0xFF888888),
                       size: 24,
                     ),
                   ),
                   const Spacer(),
+                  // Price badge
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
+                        horizontal: 14, vertical: 7),
                     decoration: BoxDecoration(
                       color: AppTheme.primaryColor,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(22),
                     ),
                     child: Text(
                       '${product.price.toStringAsFixed(0)} DA',
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                        fontSize: 13,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            // Likes count
+
+            // ── Likes count ─────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Consumer<ProductProvider>(
@@ -182,40 +186,46 @@ class ProductCard extends StatelessWidget {
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 13,
+                      color: Color(0xFF111111),
                     ),
                   );
                 },
               ),
             ),
-            // Product name and description
+
+            // ── Name + description ──────────────────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
               child: RichText(
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 text: TextSpan(
-                  style: const TextStyle(color: AppTheme.textPrimary),
+                  style: const TextStyle(
+                      fontSize: 13, color: Color(0xFF111111)),
                   children: [
                     TextSpan(
                       text: product.name,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style:
+                          const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     TextSpan(
                       text: '  ${product.description}',
-                      style: const TextStyle(color: AppTheme.textSecondary),
+                      style:
+                          const TextStyle(color: Color(0xFF888888)),
                     ),
                   ],
                 ),
               ),
             ),
-            // Comments count
+
+            // ── Comments link ───────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 2, 14, 12),
+              padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
               child: Text(
                 'View all ${product.commentCount} comments',
-                style: TextStyle(
-                  color: Colors.grey.shade500,
-                  fontSize: 13,
+                style: const TextStyle(
+                  color: Color(0xFFAAAAAA),
+                  fontSize: 12,
                 ),
               ),
             ),

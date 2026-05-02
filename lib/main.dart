@@ -17,19 +17,26 @@ import 'screens/order/order_tracking_screen.dart';
 import 'screens/order/orders_list_screen.dart';
 import 'screens/merchant/add_product_screen.dart';
 import 'screens/document/document_processing_screen.dart';
+import 'screens/seller/seller_activation_screen.dart';   // ← new
 
-void main() {
-  runApp(const SocialMartApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final authProvider = AuthProvider();
+  await authProvider.restoreSession();   // check saved token before first frame
+
+  runApp(SocialMartApp(authProvider: authProvider));
 }
 
 class SocialMartApp extends StatelessWidget {
-  const SocialMartApp({super.key});
+  final AuthProvider authProvider;
+  const SocialMartApp({super.key, required this.authProvider});
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider.value(value: authProvider),  // reuse same instance
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => ProductProvider()),
         ChangeNotifierProvider(create: (_) => StoreProvider()),
@@ -38,22 +45,24 @@ class SocialMartApp extends StatelessWidget {
       child: MaterialApp(
         title: 'SocialMart',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
+        theme:     AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: ThemeMode.light,
-        initialRoute: '/',
+        // decide first screen based on restored session
+        initialRoute: authProvider.isLoggedIn ? '/main' : '/',
         routes: {
-          '/': (context) => const SplashScreen(),
-          '/login': (context) => const LoginScreen(),
-          '/register': (context) => const RegisterScreen(),
-          '/main': (context) => const MainScreen(),
-          '/product-detail': (context) => const ProductDetailScreen(),
-          '/store-profile': (context) => const StoreProfileScreen(),
-          '/checkout': (context) => const CheckoutScreen(),
-          '/order-tracking': (context) => const OrderTrackingScreen(),
-          '/orders': (context) => const OrdersListScreen(),
-          '/add-product': (context) => const AddProductScreen(),
-          '/document-processing': (context) => const DocumentProcessingScreen(),
+          '/':            (_) => const SplashScreen(),
+          '/login':       (_) => const LoginScreen(),
+          '/register':    (_) => const RegisterScreen(),
+          '/main':        (_) => const MainScreen(),
+          '/product-detail':        (_) => const ProductDetailScreen(),
+          '/store-profile':         (_) => const StoreProfileScreen(),
+          '/checkout':              (_) => const CheckoutScreen(),
+          '/order-tracking':        (_) => const OrderTrackingScreen(),
+          '/orders':                (_) => const OrdersListScreen(),
+          '/add-product':           (_) => const AddProductScreen(),
+          '/document-processing':   (_) => const DocumentProcessingScreen(),
+          '/seller-activation':     (_) => const SellerActivationScreen(),  // ← new
         },
       ),
     );

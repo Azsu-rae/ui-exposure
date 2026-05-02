@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/order_provider.dart';
+import '../../services/PayoutService.dart';
 import '../../theme/app_theme.dart';
 
 class CheckoutScreen extends StatefulWidget {
@@ -13,9 +15,10 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final _addressController = TextEditingController();
-  final _cityController = TextEditingController();
-  final _phoneController = TextEditingController();
-  String _paymentMethod = 'cash';
+  final _cityController    = TextEditingController();
+  final _phoneController   = TextEditingController();
+  String _paymentMethod    = 'cash';
+  bool   _loading          = false;
 
   @override
   void dispose() {
@@ -25,23 +28,58 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.dispose();
   }
 
-  void _confirmOrder() {
-    final cart = context.read<CartProvider>();
+  Future<void> _confirmOrder() async {
+    final cart          = context.read<CartProvider>();
     final orderProvider = context.read<OrderProvider>();
 
-    final address =
-        '${_addressController.text}, ${_cityController.text}'.trim();
+    final address = '${_addressController.text.trim()}, ${_cityController.text.trim()}'.trim();
 
-    orderProvider.placeOrder(
-      items: cart.items,
-      totalPrice: cart.totalPrice,
-      shippingAddress: address.isEmpty ? '123 Default Street, Algiers' : address,
-      paymentMethod:
-          _paymentMethod == 'cash' ? 'Cash on Delivery' : 'Card',
-    );
+    setState(() => _loading = true);
 
-    cart.clear();
+    try {
+      // 1 — Call backend to create the order and return payment url if applicable
+      final checkoutUrl = await orderProvider.placeOrder(
+        items:           cart.items,
+        totalPrice:      cart.totalPrice,
+        shippingAddress: address.isEmpty ? '123 Default Street, Algiers' : address,
+        paymentMethod:   _paymentMethod,
+      );
 
+      cart.clear();
+
+      if (!mounted) return;
+      setState(() => _loading = false);
+
+      // 2 — CARD: open Chargily checkout URL in browser
+      if (_paymentMethod == 'card' && checkoutUrl != null) {
+        final uri = Uri.parse(checkoutUrl);
+        try {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        } catch (e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not open payment page')),
+          );
+        }
+        return;
+      }
+
+      // 3 — CASH: show success dialog
+      _showSuccessDialog();
+
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content:         Text('Order failed: ${e.toString().replaceFirst('Exception: ', '')}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  void _showSuccessDialog() {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -55,20 +93,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: AppTheme.successColor.withAlpha(26),
-                shape: BoxShape.circle,
+                color:  AppTheme.successColor.withAlpha(26),
+                shape:  BoxShape.circle,
               ),
               child: const Icon(
                 Icons.check_circle,
                 color: AppTheme.successColor,
-                size: 60,
+                size:  60,
               ),
             ),
             const SizedBox(height: 20),
             const Text(
               'Order Confirmed!',
               style: TextStyle(
-                fontSize: 22,
+                fontSize:   22,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -76,9 +114,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             const Text(
               'Your order has been placed successfully.\nYou can track it from your profile.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppTheme.textSecondary,
-              ),
+              style: TextStyle(color: AppTheme.textSecondary),
             ),
           ],
         ),
@@ -90,7 +126,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 Navigator.of(context).pop();
                 Navigator.of(context).pushNamedAndRemoveUntil(
                   '/main',
-                  (route) => false,
+                      (route) => false,
                 );
               },
               child: const Text('Continue Shopping'),
@@ -114,19 +150,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Shipping address
+            // ── Shipping address ──────────────────────────────────────
             const Text(
               'Shipping Address',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _addressController,
               decoration: const InputDecoration(
-                labelText: 'Street Address',
+                labelText:  'Street Address',
                 prefixIcon: Icon(Icons.location_on_outlined),
               ),
             ),
@@ -134,66 +167,63 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             TextField(
               controller: _cityController,
               decoration: const InputDecoration(
-                labelText: 'City',
+                labelText:  'City',
                 prefixIcon: Icon(Icons.location_city),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: _phoneController,
+              controller:  _phoneController,
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
-                labelText: 'Phone Number',
+                labelText:  'Phone Number',
                 prefixIcon: Icon(Icons.phone_outlined),
               ),
             ),
             const SizedBox(height: 24),
-            // Payment method
+
+            // ── Payment method ────────────────────────────────────────
             const Text(
               'Payment Method',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
             _PaymentOption(
-              icon: Icons.money,
-              title: 'Cash on Delivery',
-              subtitle: 'Pay when you receive',
+              icon:       Icons.money,
+              title:      'Cash on Delivery',
+              subtitle:   'Pay when you receive',
               isSelected: _paymentMethod == 'cash',
-              onTap: () => setState(() => _paymentMethod = 'cash'),
+              onTap:      () => setState(() => _paymentMethod = 'cash'),
             ),
             const SizedBox(height: 8),
             _PaymentOption(
-              icon: Icons.credit_card,
-              title: 'Credit / Debit Card',
-              subtitle: 'Pay securely online',
+              icon:       Icons.credit_card,
+              title:      'Credit / Debit Card',
+              subtitle:   'Pay securely online via Chargily',
               isSelected: _paymentMethod == 'card',
-              onTap: () => setState(() => _paymentMethod = 'card'),
+              onTap:      () => setState(() => _paymentMethod = 'card'),
             ),
             const SizedBox(height: 24),
-            // Order summary
+
+            // ── Order summary ─────────────────────────────────────────
             const Text(
               'Order Summary',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color:        Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.shade200),
+                border:       Border.all(color: Colors.grey.shade200),
               ),
               child: Column(
                 children: [
                   _summaryRow(
-                      'Items (${cart.itemCount})',
-                      '${cart.totalPrice.toStringAsFixed(0)} DA'),
+                    'Items (${cart.itemCount})',
+                    '${cart.totalPrice.toStringAsFixed(0)} DA',
+                  ),
                   const SizedBox(height: 8),
                   _summaryRow('Shipping', 'Free'),
                   const Divider(height: 20),
@@ -206,17 +236,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
             const SizedBox(height: 32),
-            // Confirm button
+
+            // ── Confirm button ────────────────────────────────────────
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: cart.items.isEmpty ? null : _confirmOrder,
+                onPressed: (cart.items.isEmpty || _loading) ? null : _confirmOrder,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-                child: const Text(
-                  'Confirm Order',
-                  style: TextStyle(fontSize: 16),
+                child: _loading
+                    ? const SizedBox(
+                  height: 20,
+                  width:  20,
+                  child:  CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color:       Colors.white,
+                  ),
+                )
+                    : Text(
+                  _paymentMethod == 'card'
+                      ? 'Pay with Card'
+                      : 'Confirm Order',
+                  style: const TextStyle(fontSize: 16),
                 ),
               ),
             ),
@@ -234,17 +276,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         Text(
           label,
           style: TextStyle(
-            color: isBold ? AppTheme.textPrimary : AppTheme.textSecondary,
+            color:      isBold ? AppTheme.textPrimary : AppTheme.textSecondary,
             fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-            fontSize: isBold ? 16 : 14,
+            fontSize:   isBold ? 16 : 14,
           ),
         ),
         Text(
           value,
           style: TextStyle(
-            color: isBold ? AppTheme.primaryColor : AppTheme.textPrimary,
+            color:      isBold ? AppTheme.primaryColor : AppTheme.textPrimary,
             fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
-            fontSize: isBold ? 18 : 14,
+            fontSize:   isBold ? 18 : 14,
           ),
         ),
       ],
@@ -252,11 +294,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 }
 
+// ─────────────────────────────────────────────
+// PAYMENT OPTION WIDGET — unchanged
+// ─────────────────────────────────────────────
+
 class _PaymentOption extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool isSelected;
+  final IconData   icon;
+  final String     title;
+  final String     subtitle;
+  final bool       isSelected;
   final VoidCallback onTap;
 
   const _PaymentOption({
@@ -287,8 +333,9 @@ class _PaymentOption extends StatelessWidget {
           children: [
             Icon(
               icon,
-              color:
-                  isSelected ? AppTheme.primaryColor : AppTheme.textSecondary,
+              color: isSelected
+                  ? AppTheme.primaryColor
+                  : AppTheme.textSecondary,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -308,17 +355,14 @@ class _PaymentOption extends StatelessWidget {
                     subtitle,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: AppTheme.textSecondary,
+                      color:    AppTheme.textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
             if (isSelected)
-              const Icon(
-                Icons.check_circle,
-                color: AppTheme.primaryColor,
-              ),
+              const Icon(Icons.check_circle, color: AppTheme.primaryColor),
           ],
         ),
       ),

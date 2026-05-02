@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/cart_provider.dart';
-import '../../data/mock_data.dart';
+import '../../theme/ui_helpers.dart';
 import '../../theme/app_theme.dart';
 
 class CartScreen extends StatelessWidget {
@@ -76,18 +76,14 @@ class CartScreen extends StatelessWidget {
                               height: 80,
                               decoration: BoxDecoration(
                                 color: Color(
-                                  MockData.productColors[
-                                          item.product.imageUrl] ??
-                                      0xFF6C63FF,
+                                  UIHelpers.getColorForProduct(item.product.imageUrl),
                                 ),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Center(
                                 child: Icon(
                                   IconData(
-                                    MockData.productIcons[
-                                            item.product.imageUrl] ??
-                                        0xf37c,
+                                    UIHelpers.getIconForProduct(item.product.imageUrl),
                                     fontFamily: 'MaterialIcons',
                                   ),
                                   size: 32,

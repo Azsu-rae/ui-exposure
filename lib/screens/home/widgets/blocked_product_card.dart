@@ -9,49 +9,52 @@ class BlockedProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      color: AppTheme.errorColor.withAlpha(20),
-      shape: RoundedRectangleBorder(
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: AppTheme.errorColor.withAlpha(77),
+        border: Border.all(
+          color: AppTheme.errorColor.withAlpha(80),
           width: 1,
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Warning icon circle
             Container(
-              padding: const EdgeInsets.all(16),
+              width: 60,
+              height: 60,
               decoration: BoxDecoration(
-                color: AppTheme.errorColor.withAlpha(26),
+                color: AppTheme.errorColor.withAlpha(18),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.warning_amber_rounded,
                 color: AppTheme.errorColor,
-                size: 40,
+                size: 32,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             const Text(
               'This product is not available',
               style: TextStyle(
-                fontSize: 16,
+                fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.errorColor,
+                color: Color(0xFFDC2626),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               'Reason: ${product.blockReason ?? "Policy violation (illegal or restricted item)"}',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey.shade600,
+                fontSize: 13,
+                color: Colors.grey.shade500,
+                height: 1.5,
               ),
             ),
             const SizedBox(height: 16),
@@ -60,11 +63,17 @@ class BlockedProductCard extends StatelessWidget {
                 showDialog(
                   context: context,
                   builder: (context) => AlertDialog(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                     title: const Text('Content Policy'),
                     content: const Text(
-                      'This product has been flagged by our AI moderation system for violating marketplace policies. '
-                      'Products that are illegal, restricted, or harmful are automatically detected and removed.\n\n'
-                      'If you believe this is an error, please contact our support team.',
+                      'This product has been flagged by our AI moderation '
+                      'system for violating marketplace policies. Products '
+                      'that are illegal, restricted, or harmful are '
+                      'automatically detected and removed.\n\n'
+                      'If you believe this is an error, please contact '
+                      'our support team.',
                     ),
                     actions: [
                       TextButton(
@@ -77,9 +86,18 @@ class BlockedProductCard extends StatelessWidget {
               },
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppTheme.errorColor,
-                side: const BorderSide(color: AppTheme.errorColor),
+                side: BorderSide(
+                    color: AppTheme.errorColor.withAlpha(150)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 24, vertical: 10),
               ),
-              child: const Text('Learn More'),
+              child: const Text(
+                'Learn More',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+              ),
             ),
           ],
         ),
