@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cleartext is permitted only for the local dev hosts we use to talk to
+  Traefik on the developer's machine. Production hosts must serve TLS.
+  Add a real LAN IP entry below if you test against a physical device.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <!-- e.g. <domain includeSubdomains="false">192.168.1.42</domain> -->
+    </domain-config>
+</network-security-config>

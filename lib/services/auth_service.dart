@@ -1,56 +1,27 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models/user_model.dart';
+import 'api_client.dart';
+import 'api_config.dart';
+import 'token_store.dart';
 
 class AuthService {
-  // ── platform-aware host ───────────────────────────────────────────────────
-  static String get _host {
-    if (kIsWeb) return 'http://127.0.0.1:8000';     // Flutter web / Chrome
-    return 'http://10.0.2.2:8000';                   // Android emulator
-    // Real device → replace with your local IP:
-    // return 'http://192.168.1.x:8000';
-  }
-
-  // exposed so other files can build URLs without hardcoding
-  static String get baseUrl => '$_host/api/users';
+  // ── base URL ──────────────────────────────────────────────────────────────
+  static String get baseUrl => ApiConfig.userServiceHost;
 
   // ── token storage ─────────────────────────────────────────────────────────
-  static Future<void> _saveTokens(String access, String refresh) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('access_token',  access);
-    await prefs.setString('refresh_token', refresh);
-  }
+  // Refresh token → flutter_secure_storage (encrypted, on-device).
+  // Access token  → in-memory only. Re-acquired via refresh on cold start.
+  static Future<void> _saveTokens(String access, String refresh) =>
+      TokenStore.saveTokens(access: access, refresh: refresh);
 
-  static Future<String?> getAccessToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('access_token');
-  }
+  static Future<String?> getAccessToken() async => TokenStore.access;
 
-  static Future<String?> getRefreshToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('refresh_token');
-  }
+  static Future<String?> getRefreshToken() => TokenStore.getRefresh();
 
-  static Future<void> clearTokens() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('access_token');
-    await prefs.remove('refresh_token');
-  }
-
-  // ── headers ───────────────────────────────────────────────────────────────
-  static Map<String, String> get _jsonHeaders => {
-    'Content-Type': 'application/json',
-  };
-
-  static Future<Map<String, String>> get _authHeaders async {
-    final token = await getAccessToken();
-    return {
-      'Content-Type':  'application/json',
-      'Authorization': 'Bearer $token',
-    };
-  }
+  static Future<void> clearTokens() => TokenStore.clear();
 
   // ── error helper ──────────────────────────────────────────────────────────
   static String _parseError(Map<String, dynamic> body) {
@@ -61,30 +32,23 @@ class AuthService {
   }
 
   // ── register ──────────────────────────────────────────────────────────────
+  // Backend expects: username, password, password2, phone, email, role
   static Future<({UserModel user, String access, String refresh})> register({
     required String username,
     required String email,
     required String password,
+    String? password2,
+    String? phone,
+    String  role = 'BUYER',
   }) async {
-    final bodyStr = jsonEncode({
-      'username': username,
-      'email':    email,
-      'password': password,
+    final res = await ApiClient.postJson('/api/users/register/', {
+      'username':  username,
+      'email':     email,
+      'password':  password,
+      'password2': password2 ?? password,
+      'phone':     phone ?? '',
+      'role':      role,
     });
-
-    print('── REGISTER DEBUG ───────────────');
-    print('URL:  $baseUrl/register/');
-    print('BODY: $bodyStr');
-
-    final res = await http.post(
-      Uri.parse('$baseUrl/register/'),
-      headers: _jsonHeaders,
-      body: bodyStr,
-    );
-
-    print('STATUS:   ${res.statusCode}');
-    print('RESPONSE: ${res.body}');
-    print('────────────────────────────────');
 
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode == 201) {
@@ -93,32 +57,24 @@ class AuthService {
         body['tokens']['refresh'] as String,
       );
       return (
-      user:    UserModel.fromJson(body['user']),
-      access:  body['tokens']['access']  as String,
-      refresh: body['tokens']['refresh'] as String,
+        user:    UserModel.fromJson(body['user']),
+        access:  body['tokens']['access']  as String,
+        refresh: body['tokens']['refresh'] as String,
       );
     }
     throw Exception(_parseError(body));
   }
 
   // ── login ─────────────────────────────────────────────────────────────────
+  // Backend expects: username, password
   static Future<({UserModel user, String access, String refresh})> login({
-    required String email,
+    required String username,
     required String password,
   }) async {
-    final bodyStr = jsonEncode({'email': email, 'password': password});
-
-    print('── LOGIN DEBUG ──────────────────');
-
-    final res = await http.post(
-      Uri.parse('$baseUrl/login/'),
-      headers: _jsonHeaders,
-      body: bodyStr,
-    );
-
-    print('STATUS:   ${res.statusCode}');
-    print('RESPONSE: ${res.body}');
-    print('────────────────────────────────');
+    final res = await ApiClient.postJson('/api/users/login/', {
+      'username': username,
+      'password': password,
+    });
 
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode == 200) {
@@ -127,39 +83,93 @@ class AuthService {
         body['tokens']['refresh'] as String,
       );
       return (
-      user:    UserModel.fromJson(body['user']),
-      access:  body['tokens']['access']  as String,
-      refresh: body['tokens']['refresh'] as String,
+        user:    UserModel.fromJson(body['user']),
+        access:  body['tokens']['access']  as String,
+        refresh: body['tokens']['refresh'] as String,
       );
     }
     throw Exception(_parseError(body));
   }
 
-  // ── me ────────────────────────────────────────────────────────────────────
+  // ── profile (me) ──────────────────────────────────────────────────────────
   static Future<UserModel> me() async {
-    final res = await http.get(
-      Uri.parse('$baseUrl/me/'),
-      headers: await _authHeaders,
-    );
-
-    print('── ME DEBUG ─────────────────────');
-    print('STATUS:   ${res.statusCode}');
-    print('RESPONSE: ${res.body}');
-    print('────────────────────────────────');
-
+    final res = await ApiClient.get('/api/profile/');
     if (res.statusCode == 200) {
       return UserModel.fromJson(jsonDecode(res.body));
     }
     throw Exception('Session expired. Please login again.');
   }
 
+  // ── update profile ────────────────────────────────────────────────────────
+  static Future<UserModel> updateProfile({
+    String? email,
+    String? phone,
+  }) async {
+    final data = <String, dynamic>{};
+    if (email != null) data['email'] = email;
+    if (phone != null) data['phone'] = phone;
+
+    final res = await ApiClient.putJson('/api/profile/update/', data);
+    if (res.statusCode == 200) {
+      return UserModel.fromJson(jsonDecode(res.body));
+    }
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    throw Exception(_parseError(body));
+  }
+
+  // ── update seller profile ─────────────────────────────────────────────────
+  static Future<void> updateSellerProfile({
+    String? storeName,
+    String? chargilyId,
+  }) async {
+    final data = <String, dynamic>{};
+    if (storeName != null)  data['store_name']  = storeName;
+    if (chargilyId != null) data['chargily_id'] = chargilyId;
+
+    final res = await ApiClient.putJson('/api/profile/seller/', data);
+    if (res.statusCode != 200) {
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      throw Exception(_parseError(body));
+    }
+  }
+
+  // ── change password ───────────────────────────────────────────────────────
+  static Future<void> changePassword({required String oldPassword}) async {
+    final res = await ApiClient.postJson(
+      '/api/users/change-password/',
+      {'old_password': oldPassword},
+    );
+    if (res.statusCode != 200) {
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      throw Exception(_parseError(body));
+    }
+  }
+
+  // ── refresh token ─────────────────────────────────────────────────────────
+  // Stays on raw http: ApiClient's interceptor calls into this on 401, so it
+  // must not loop back through the interceptor.
+  static Future<String> refreshToken(String refresh) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/api/users/refresh/'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'refresh': refresh}),
+    );
+
+    if (res.statusCode == 200) {
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      final newAccess = body['access'] as String;
+      TokenStore.setAccess(newAccess);
+      return newAccess;
+    }
+    throw Exception('Token refresh failed.');
+  }
+
   // ── logout ────────────────────────────────────────────────────────────────
   static Future<void> logout(String refreshToken) async {
     try {
-      await http.post(
-        Uri.parse('$baseUrl/logout/'),
-        headers: await _authHeaders,
-        body: jsonEncode({'refresh': refreshToken}),
+      await ApiClient.postJson(
+        '/api/users/logout/',
+        {'refresh': refreshToken},
       );
     } catch (_) {
       // even if the request fails, always clear local tokens
@@ -167,18 +177,30 @@ class AuthService {
     await clearTokens();
   }
 
+  // ── delete account ────────────────────────────────────────────────────────
+  static Future<void> deleteAccount() async {
+    final res = await ApiClient.delete('/api/profile/delete/');
+    if (res.statusCode != 200 && res.statusCode != 204) {
+      throw Exception('Failed to delete account.');
+    }
+    await clearTokens();
+  }
+
+  // ── lookup user ───────────────────────────────────────────────────────────
+  static Future<Map<String, dynamic>?> lookupUser(String username) async {
+    final res = await ApiClient.get(
+      '/api/lookup/',
+      query: {'username': username},
+    );
+    if (res.statusCode == 200) {
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    }
+    return null;
+  }
+
   // ── switch mode ───────────────────────────────────────────────────────────
   static Future<UserModel> switchMode() async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/switch-mode/'),
-      headers: await _authHeaders,
-    );
-
-    print('── SWITCH MODE DEBUG ────────────');
-    print('STATUS:   ${res.statusCode}');
-    print('RESPONSE: ${res.body}');
-    print('────────────────────────────────');
-
+    final res = await ApiClient.postRaw('/api/users/switch-mode/');
     final body = jsonDecode(res.body) as Map<String, dynamic>;
 
     if (res.statusCode == 200) {

@@ -10,6 +10,9 @@ class ProductProvider extends ChangeNotifier {
   List<Product> get products => List.unmodifiable(_products);
   bool get isLoading => _isLoading;
 
+  String? _error;
+  String? get error => _error;
+
   List<Product> get approvedProducts =>
       _products.where((p) => !p.isBlocked).toList();
 
@@ -26,12 +29,16 @@ class ProductProvider extends ChangeNotifier {
 
   Future<void> loadProducts() async {
     _isLoading = true;
+    _error = null;
     notifyListeners();
 
     try {
       _products = await ProductService.fetchProducts();
-    } catch (e) {
-      print('Error fetching products: $e');
+    } catch (e, st) {
+      _error = e.toString();
+      // Keep this print: we hit it during emulator/web wiring more than once.
+      // Look in `flutter run`'s console to see the real cause.
+      print('Error fetching products: $e\n$st');
     } finally {
       _isLoading = false;
       notifyListeners();

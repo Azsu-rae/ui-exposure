@@ -12,26 +12,41 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _usernameController = TextEditingController();
-  final _emailController    = TextEditingController();
-  final _passwordController = TextEditingController();
+  final _usernameController  = TextEditingController();
+  final _emailController     = TextEditingController();
+  final _passwordController  = TextEditingController();
+  final _password2Controller = TextEditingController();
+  final _phoneController     = TextEditingController();
   bool _obscurePassword = true;
-  String _selectedRole = 'buyer'; 
+  String _selectedRole = 'buyer';
 
   @override
   void dispose() {
     _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _password2Controller.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
   Future<void> _register() async {
     if (_usernameController.text.trim().isEmpty ||
         _emailController.text.trim().isEmpty    ||
-        _passwordController.text.isEmpty) {
+        _passwordController.text.isEmpty ||
+        _password2Controller.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please fill in all fields.')),
+      );
+      return;
+    }
+
+    if (_passwordController.text != _password2Controller.text) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Passwords do not match.'),
+          backgroundColor: Colors.red,
+        ),
       );
       return;
     }
@@ -53,9 +68,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     // ── Buyer: register immediately ───────────────────────────────────────────
     final auth = context.read<AuthProvider>();
     final ok   = await auth.register(
-      username: _usernameController.text.trim(),
-      email:    _emailController.text.trim(),
-      password: _passwordController.text,
+      username:  _usernameController.text.trim(),
+      email:     _emailController.text.trim(),
+      password:  _passwordController.text,
+      password2: _password2Controller.text,
+      phone:     _phoneController.text.trim(),
+      role:      'BUYER',
     );
 
     if (!mounted) return;
@@ -185,8 +203,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               controller: _passwordController,
                               hintText: '••••••••',
                               obscureText: _obscurePassword,
-                              textInputAction: TextInputAction.done,
-                              onSubmitted: (_) => _register(),
+                              textInputAction: TextInputAction.next,
                               suffixIcon: IconButton(
                                 icon: Icon(
                                   _obscurePassword
@@ -198,6 +215,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 onPressed: () => setState(
                                     () => _obscurePassword = !_obscurePassword),
                               ),
+                            ),
+                            const SizedBox(height: 14),
+
+                            const _FieldLabel(label: 'Confirm Password'),
+                            const SizedBox(height: 6),
+                            _StyledTextField(
+                              controller: _password2Controller,
+                              hintText: '••••••••',
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.next,
+                            ),
+                            const SizedBox(height: 14),
+
+                            const _FieldLabel(label: 'Phone Number'),
+                            const SizedBox(height: 6),
+                            _StyledTextField(
+                              controller: _phoneController,
+                              hintText: '0550000000',
+                              keyboardType: TextInputType.phone,
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) => _register(),
                             ),
                             const SizedBox(height: 24),
 

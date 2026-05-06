@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
+import '../services/token_store.dart';
 
 class AuthProvider extends ChangeNotifier {
   UserModel? _user;
@@ -24,11 +25,19 @@ class AuthProvider extends ChangeNotifier {
     required String username,
     required String email,
     required String password,
+    String? password2,
+    String? phone,
+    String  role = 'BUYER',
   }) async {
     _begin();
     try {
       final result  = await AuthService.register(
-        username: username, email: email, password: password,
+        username:  username,
+        email:     email,
+        password:  password,
+        password2: password2,
+        phone:     phone,
+        role:      role,
       );
       _user         = result.user;
       _refreshToken = result.refresh;
@@ -41,13 +50,14 @@ class AuthProvider extends ChangeNotifier {
   }
 
   // ── login ─────────────────────────────────────────────────────────────────
+  // Backend expects username + password
   Future<bool> login({
-    required String email,
+    required String username,
     required String password,
   }) async {
     _begin();
     try {
-      final result  = await AuthService.login(email: email, password: password);
+      final result  = await AuthService.login(username: username, password: password);
       _user         = result.user;
       _refreshToken = result.refresh;
       _done();
@@ -59,15 +69,20 @@ class AuthProvider extends ChangeNotifier {
   }
 
   // ── restore session on app start ──────────────────────────────────────────
+  // Access lives only in memory, so on cold start we exchange the saved
+  // refresh token for a fresh access before calling /api/profile/.
   Future<void> restoreSession() async {
     _begin();
     try {
-      final token = await AuthService.getAccessToken();
-      if (token == null) { _done(); return; }
+      await TokenStore.migrateFromSharedPreferencesIfNeeded();
+      final refresh = await AuthService.getRefreshToken();
+      if (refresh == null) { _done(); return; }
+      await AuthService.refreshToken(refresh);
       _user = await AuthService.me();
+      _refreshToken = refresh;
       _done();
     } catch (_) {
-      // token expired or invalid — stay logged out
+      // refresh expired / revoked — stay logged out
       await AuthService.clearTokens();
       _done();
     }

@@ -5,6 +5,7 @@ import '../../models/order.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/order_service.dart';
+import '../../services/sse_client.dart';
 import '../../theme/app_theme.dart';
 
 class OrderTrackingScreen extends StatefulWidget {
@@ -21,36 +22,82 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   bool isConfirming = false;
   bool isSimulating = false;
   Timer? _pollTimer;
+  SseClient? _sse;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       final orderId = ModalRoute.of(context)!.settings.arguments as String;
-      _fetchTrackingData(orderId);
-      _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-        if (mounted) _fetchTrackingData(orderId, hideLoader: true);
-      });
+      await _fetchTrackingData(orderId);
+      _attachLiveUpdates(orderId);
     });
   }
 
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _sse?.close();
     super.dispose();
+  }
+
+  void _attachLiveUpdates(String orderId) {
+    final deliveryId = int.tryParse(deliveryData?['id']?.toString() ?? '');
+    if (deliveryId != null) {
+      // SSE keeps us in sync without polling. If transport fails twice in a
+      // row, fall back to /status/ polling every 5s as the prompt requires.
+      _sse = OrderService.streamDelivery(
+        deliveryId: deliveryId,
+        onEvent: (event) {
+          if (!mounted) return;
+          setState(() => deliveryData = {...?deliveryData, ...event});
+        },
+        onFallbackToPolling: () {
+          if (!mounted) return;
+          _startPolling(orderId, every: const Duration(seconds: 5));
+        },
+      );
+      return;
+    }
+    // No delivery row yet — keep polling at the prompt's 1–2s cadence so we
+    // pick it up as soon as delivery_service projects it.
+    _startPolling(orderId, every: const Duration(seconds: 4));
+  }
+
+  void _startPolling(String orderId, {required Duration every}) {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(every, (_) {
+      if (!mounted) return;
+      _fetchTrackingData(orderId, hideLoader: true).then((_) {
+        if (_sse == null && deliveryData?['id'] != null) {
+          // Delivery row showed up via polling — switch to SSE now.
+          _pollTimer?.cancel();
+          _attachLiveUpdates(orderId);
+        }
+      });
+    });
   }
 
   Future<void> _fetchTrackingData(String orderId, {bool hideLoader = false}) async {
     if (!hideLoader) setState(() => isLoading = true);
     try {
-      final delivery = await OrderService.fetchDeliveryByOrder(orderId);
+      // delivery_service projects the Delivery row from a `order.created`
+      // event a moment after POST /api/orders/. The first lookup may miss
+      // for ~5–15s, so retry on the initial load before surfacing an error.
+      // Subsequent polls don't need to retry — the row already exists.
+      final isFirstLoad = deliveryData == null && !hideLoader;
+      final delivery = await OrderService.fetchDeliveryByOrder(
+        orderId,
+        maxRetries: isFirstLoad ? 8 : 1,
+        retryDelay: const Duration(seconds: 2),
+      );
       final payment = await OrderService.fetchPaymentByOrder(orderId);
       if (mounted) {
         setState(() {
           deliveryData = delivery;
           paymentData = payment;
         });
-        
+
         final status = deliveryData?['delivery_status'] ?? '';
         if (status == 'Delivered' || status == 'Cancelled') {
           _pollTimer?.cancel();
@@ -169,6 +216,36 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (deliveryData == null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.amber.shade300),
+                      ),
+                      child: Row(
+                        children: [
+                          const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Awaiting delivery dispatch — your order was placed and the courier is being assigned. This usually takes a few seconds.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.amber.shade900,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   // Status stepper
                   Container(
                     padding: const EdgeInsets.all(20),

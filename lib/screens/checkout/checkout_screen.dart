@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/order_provider.dart';
-import '../../services/PayoutService.dart';
 import '../../theme/app_theme.dart';
 
 class CheckoutScreen extends StatefulWidget {

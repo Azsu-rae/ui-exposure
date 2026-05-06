@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'theme/app_theme.dart';
 import 'providers/auth_provider.dart';
+import 'services/api_client.dart';
 import 'providers/cart_provider.dart';
 import 'providers/product_provider.dart';
 import 'providers/store_provider.dart';
@@ -23,6 +24,9 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final authProvider = AuthProvider();
+  // If the refresh token is rejected mid-session, ApiClient calls this so
+  // the app drops back to the logged-out state immediately.
+  ApiClient.onForcedLogout = () async => authProvider.logout();
   await authProvider.restoreSession();   // check saved token before first frame
 
   runApp(SocialMartApp(authProvider: authProvider));

@@ -38,8 +38,44 @@ class HomeScreen extends StatelessWidget {
           Expanded(
             child: Consumer<ProductProvider>(
               builder: (context, productProvider, _) {
-                final products = productProvider.products;
+                if (productProvider.isLoading &&
+                    productProvider.products.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
+                final err = productProvider.error;
+                if (err != null && productProvider.products.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.error_outline,
+                              size: 56, color: Colors.red.shade400),
+                          const SizedBox(height: 12),
+                          const Text('Could not load feed',
+                              style: TextStyle(
+                                  fontSize: 15, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 6),
+                          Text(
+                            err,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                color: Colors.grey.shade600, fontSize: 12),
+                          ),
+                          const SizedBox(height: 16),
+                          OutlinedButton(
+                            onPressed: () => productProvider.loadProducts(),
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                final products = productProvider.products;
                 if (products.isEmpty) {
                   return Center(
                     child: Column(
@@ -60,16 +96,19 @@ class HomeScreen extends StatelessWidget {
                   );
                 }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.only(top: 12, bottom: 32),
-                  itemCount: products.length,
-                  itemBuilder: (context, index) {
-                    final product = products[index];
-                    if (product.isBlocked) {
-                      return BlockedProductCard(product: product);
-                    }
-                    return ProductCard(product: product);
-                  },
+                return RefreshIndicator(
+                  onRefresh: productProvider.loadProducts,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.only(top: 12, bottom: 32),
+                    itemCount: products.length,
+                    itemBuilder: (context, index) {
+                      final product = products[index];
+                      if (product.isBlocked) {
+                        return BlockedProductCard(product: product);
+                      }
+                      return ProductCard(product: product);
+                    },
+                  ),
                 );
               },
             ),

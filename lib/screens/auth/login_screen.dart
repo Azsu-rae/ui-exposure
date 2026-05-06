@@ -10,19 +10,19 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
   Future<void> _login() async {
-    if (_emailController.text.trim().isEmpty ||
+    if (_usernameController.text.trim().isEmpty ||
         _passwordController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please fill in all fields.')),
@@ -32,7 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final auth = context.read<AuthProvider>();
     final ok = await auth.login(
-      email: _emailController.text.trim(),
+      username: _usernameController.text.trim(),
       password: _passwordController.text,
     );
 
@@ -143,12 +143,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 24),
 
                       // Email Field
-                      _FieldLabel(label: 'Work Email'),
+                      _FieldLabel(label: 'Username'),
                       const SizedBox(height: 8),
                       _StyledTextField(
-                        controller: _emailController,
-                        hintText: 'name@company.com',
-                        keyboardType: TextInputType.emailAddress,
+                        controller: _usernameController,
+                        hintText: 'your_username',
+                        keyboardType: TextInputType.text,
                         textInputAction: TextInputAction.next,
                       ),
                       const SizedBox(height: 20),

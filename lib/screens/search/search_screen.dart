@@ -1,9 +1,8 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/product_provider.dart';
 import '../../models/product.dart';
-import '../../theme/ui_helpers.dart';
+import '../../services/product_service.dart';
 import '../../theme/app_theme.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -17,6 +16,8 @@ class _SearchScreenState extends State<SearchScreen> {
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
   String _query = '';
+  List<Product> _serverResults = [];
+  bool _isSearching = false;
 
   @override
   void initState() {
@@ -32,6 +33,31 @@ class _SearchScreenState extends State<SearchScreen> {
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
+  }
+
+  Future<void> _performSearch(String query) async {
+    if (query.trim().isEmpty) {
+      setState(() {
+        _serverResults = [];
+        _isSearching = false;
+      });
+      return;
+    }
+
+    setState(() => _isSearching = true);
+    try {
+      final results = await ProductService.searchProducts(query.trim());
+      if (mounted) {
+        setState(() {
+          _serverResults = results;
+          _isSearching = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSearching = false);
+      }
+    }
   }
 
   @override
@@ -52,6 +78,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 setState(() {
                   _query = value;
                 });
+                // Trigger server-side search
+                _performSearch(value);
               },
               decoration: InputDecoration(
                 hintText: 'Search products, stores...',
@@ -63,6 +91,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           _searchController.clear();
                           setState(() {
                             _query = '';
+                            _serverResults = [];
                           });
                         },
                       )
@@ -89,46 +118,85 @@ class _SearchScreenState extends State<SearchScreen> {
           const SizedBox(height: 8),
           // Product grid
           Expanded(
-            child: Consumer<ProductProvider>(
-              builder: (context, provider, _) {
-                final products = provider.searchProducts(_query);
-                if (products.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.search_off,
-                          size: 64,
-                          color: Colors.grey.shade400,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No products found',
-                          style: TextStyle(
-                            color: Colors.grey.shade500,
-                            fontSize: 16,
+            child: _query.isNotEmpty
+                // Server-side search results
+                ? _isSearching
+                    ? const Center(child: CircularProgressIndicator())
+                    : _serverResults.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.search_off,
+                                  size: 64,
+                                  color: Colors.grey.shade400,
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'No products found',
+                                  style: TextStyle(
+                                    color: Colors.grey.shade500,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : GridView.builder(
+                            padding: const EdgeInsets.all(16),
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              childAspectRatio: 0.72,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                            ),
+                            itemCount: _serverResults.length,
+                            itemBuilder: (context, index) {
+                              return _ProductGridItem(product: _serverResults[index]);
+                            },
+                          )
+                // Local browse (no search query)
+                : Consumer<ProductProvider>(
+                    builder: (context, provider, _) {
+                      final products = provider.approvedProducts;
+                      if (products.isEmpty) {
+                        return Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.search_off,
+                                size: 64,
+                                color: Colors.grey.shade400,
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'No products found',
+                                style: TextStyle(
+                                  color: Colors.grey.shade500,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ],
                           ),
+                        );
+                      }
+                      return GridView.builder(
+                        padding: const EdgeInsets.all(16),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          childAspectRatio: 0.72,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
                         ),
-                      ],
-                    ),
-                  );
-                }
-                return GridView.builder(
-                  padding: const EdgeInsets.all(16),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.72,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
+                        itemCount: products.length,
+                        itemBuilder: (context, index) {
+                          return _ProductGridItem(product: products[index]);
+                        },
+                      );
+                    },
                   ),
-                  itemCount: products.length,
-                  itemBuilder: (context, index) {
-                    return _ProductGridItem(product: products[index]);
-                  },
-                );
-              },
-            ),
           ),
         ],
       ),
@@ -195,16 +263,21 @@ class _ProductGridItem extends StatelessWidget {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(16),
                   ),
-                  child: Image.network(
-                    '${kIsWeb ? 'http://127.0.0.1:8000' : 'http://10.0.2.2:8000'}${product.imageUrl}',
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        color: Colors.grey.shade200,
-                        child: const Icon(Icons.image_not_supported, color: Colors.grey),
-                      );
-                    },
-                  ),
+                  child: product.imageUrl.startsWith('http')
+                      ? Image.network(
+                          product.imageUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              color: Colors.grey.shade200,
+                              child: const Icon(Icons.image_not_supported, color: Colors.grey),
+                            );
+                          },
+                        )
+                      : Container(
+                          color: Colors.grey.shade200,
+                          child: const Icon(Icons.image_not_supported, color: Colors.grey),
+                        ),
                 ),
               ),
             ),

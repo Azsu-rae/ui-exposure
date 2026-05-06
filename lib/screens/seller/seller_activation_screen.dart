@@ -160,7 +160,7 @@ class _SellerActivationScreenState extends State<SellerActivationScreen> {
       // ── Step 2: activate seller profile ────────────────────────────────────
       final token   = await AuthService.getAccessToken();
       final request = http.MultipartRequest(
-          'POST', Uri.parse('${AuthService.baseUrl}/activate-seller/'));
+          'POST', Uri.parse('${AuthService.baseUrl}/api/users/activate-seller/'));
       request.headers['Authorization'] = 'Bearer $token';
 
       request.fields['phone']             = _phoneController.text.trim();
